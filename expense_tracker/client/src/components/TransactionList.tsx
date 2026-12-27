@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Transaction, Payment, User } from '../types';
 import { deleteTransaction, deletePayment, updateTransaction, updatePayment } from '../api';
+import { inputsToOffsets, offsetsToInputs } from '../offsets';
 
 interface Props {
   currentUser: User;
@@ -74,6 +75,7 @@ export default function TransactionList({
   }
 
   function startEditTransaction(t: Transaction) {
+    const offsets = offsetsToInputs(t.split_offset_user1_cents, t.split_offset_user2_cents);
     setEditingId(`t-${t.id}`);
     setEditForm({
       description: t.description,
@@ -83,8 +85,8 @@ export default function TransactionList({
       paidBy: t.paid_by,
       splitUser1Percent: String(t.split_user1_percent),
       splitMode: t.split_mode || 'percentage',
-      splitOffsetUser1: t.split_mode === 'offset' ? (t.split_offset_user1_cents / 100).toFixed(2) : '',
-      splitOffsetUser2: t.split_mode === 'offset' ? (t.split_offset_user2_cents / 100).toFixed(2) : '',
+      splitOffsetUser1: t.split_mode === 'offset' ? offsets.user1 : '',
+      splitOffsetUser2: t.split_mode === 'offset' ? offsets.user2 : '',
     });
   }
 
@@ -106,14 +108,13 @@ export default function TransactionList({
     if (!editForm.description || isNaN(parsed) || parsed <= 0) return;
 
     const mode = (editForm.splitMode || 'percentage') as 'percentage' | 'offset';
-    const user1OffsetCents = Math.round((parseFloat(editForm.splitOffsetUser1) || 0) * 100);
-    const user2OffsetCents = Math.round((parseFloat(editForm.splitOffsetUser2) || 0) * 100);
+    const offsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
     const amountCents = Math.round(parsed * 100);
     const halfCents = Math.round(amountCents / 2);
 
     if (mode === 'offset') {
-      const user1Share = halfCents + user1OffsetCents - user2OffsetCents;
-      const user2Share = halfCents + user2OffsetCents - user1OffsetCents;
+      const user1Share = halfCents + offsets.user1Cents;
+      const user2Share = halfCents + offsets.user2Cents;
       if (user1Share < 0 || user2Share < 0) return;
     }
 
@@ -126,8 +127,8 @@ export default function TransactionList({
       paidBy: editForm.paidBy,
       splitUser1Percent: mode === 'percentage' ? parseInt(editForm.splitUser1Percent) : undefined,
       splitMode: mode,
-      splitOffsetUser1Cents: mode === 'offset' ? user1OffsetCents - user2OffsetCents : undefined,
-      splitOffsetUser2Cents: mode === 'offset' ? user2OffsetCents - user1OffsetCents : undefined,
+      splitOffsetUser1Cents: mode === 'offset' ? offsets.user1Cents : undefined,
+      splitOffsetUser2Cents: mode === 'offset' ? offsets.user2Cents : undefined,
     });
     setEditingId(null);
     setEditForm({});

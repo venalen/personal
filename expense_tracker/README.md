@@ -20,7 +20,7 @@ To stop: `docker compose down` (add `-v` to also wipe the database volume).
 
 #### Prerequisites
 
-- Node.js 20+
+- Node.js 22.18+
 - PostgreSQL 16
 
 #### Create the database
