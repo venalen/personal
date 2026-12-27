@@ -9,6 +9,7 @@ Built with React + Vite (client) and Express + PostgreSQL (server).
 ### With Docker (recommended)
 
 ```sh
+cp .env.example .env   # first time only
 docker compose up --build
 ```
 
@@ -46,13 +47,14 @@ cp .env.example .env
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `DATABASE_URL` | PostgreSQL connection string | (required) |
+| `APP_PASSPHRASE` | Shared passphrase for signing in. The server won't start without it. Use a long, unique one in production; changing it signs everyone out. | (required) |
 | `USER1_NAME` | Display name for user1 | `User 1` |
 | `USER2_NAME` | Display name for user2 | `User 2` |
 
 #### Start the app
 
 ```sh
-DATABASE_URL=postgresql://localhost/expense_tracker npm run dev
+npm run dev
 ```
 
 This starts the server on port 3000 and the client on port 5173 (or next available) via `concurrently`.
@@ -81,7 +83,7 @@ The seed script truncates existing data first, so it's safe to re-run.
 npm test
 ```
 
-Runs vitest against a `expense_tracker_test` database (created automatically by the pretest script). Covers transaction/payment CRUD, balance calculation, and split logic.
+Runs vitest against a `expense_tracker_test` database (created automatically by the pretest script). Covers sign-in, input validation, transaction/payment CRUD, balance calculation, and split logic. Then runs the client's offset tests.
 
 ### TypeScript checks
 

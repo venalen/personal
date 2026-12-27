@@ -143,6 +143,34 @@ body::after {
   font-size: 0.9rem;
 }
 
+.form-error {
+  color: #c62828;
+  font-size: 0.9rem;
+}
+
+.load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #c62828;
+  border-radius: 8px;
+  background: #fff;
+  color: #c62828;
+  font-size: 0.9rem;
+}
+
+.load-error button {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #c62828;
+  border-radius: 6px;
+  background: #fff;
+  color: #c62828;
+  cursor: pointer;
+}
+
 /* User Selector */
 .user-selector {
   display: flex;

@@ -1,9 +1,10 @@
 import { Router, Request, Response } from 'express';
 import pool from '../db';
+import { asyncHandler } from '../errors';
 
 const router = Router();
 
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', asyncHandler(async (_req: Request, res: Response) => {
   // Calculate balance from transactions using split_user1_percent
   // User1's share = ROUND(amount_cents * split_user1_percent / 100.0)
   // Positive = User2 owes User1, Negative = User1 owes User2
@@ -51,6 +52,6 @@ router.get('/', async (_req: Request, res: Response) => {
     balanceCents: netBalanceCents,
     balance: netBalanceCents / 100,
   });
-});
+}));
 
 export default router;

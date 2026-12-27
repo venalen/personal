@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Transaction, Payment, User } from '../types';
-import { deleteTransaction, deletePayment, updateTransaction, updatePayment } from '../api';
+import { deleteTransaction, deletePayment, errorMessage, updateTransaction, updatePayment } from '../api';
 import { inputsToOffsets, offsetsToInputs } from '../offsets';
 
 interface Props {
@@ -41,6 +41,7 @@ export default function TransactionList({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const u1Short = user1Name.charAt(0);
   const u2Short = user2Name.charAt(0);
@@ -64,14 +65,25 @@ export default function TransactionList({
     return b.sortCreated.localeCompare(a.sortCreated);
   });
 
+  /** Runs a change, then refreshes. On failure, shows why and returns false. */
+  async function runAction(action: () => Promise<unknown>): Promise<boolean> {
+    setActionError('');
+    try {
+      await action();
+      onChanged();
+      return true;
+    } catch (err) {
+      setActionError(errorMessage(err));
+      return false;
+    }
+  }
+
   async function handleDeleteTransaction(id: number) {
-    await deleteTransaction(id);
-    onChanged();
+    await runAction(() => deleteTransaction(id));
   }
 
   async function handleDeletePayment(id: number) {
-    await deletePayment(id);
-    onChanged();
+    await runAction(() => deletePayment(id));
   }
 
   function startEditTransaction(t: Transaction) {
@@ -101,6 +113,7 @@ export default function TransactionList({
   function cancelEdit() {
     setEditingId(null);
     setEditForm({});
+    setActionError('');
   }
 
   async function saveEditTransaction(id: number) {
@@ -119,7 +132,7 @@ export default function TransactionList({
     }
 
     setSaving(true);
-    await updateTransaction(id, {
+    const saved = await runAction(() => updateTransaction(id, {
       description: editForm.description,
       notes: editForm.notes,
       amount: parsed,
@@ -129,25 +142,25 @@ export default function TransactionList({
       splitMode: mode,
       splitOffsetUser1Cents: mode === 'offset' ? offsets.user1Cents : undefined,
       splitOffsetUser2Cents: mode === 'offset' ? offsets.user2Cents : undefined,
-    });
+    }));
+    setSaving(false);
+    if (!saved) return;
     setEditingId(null);
     setEditForm({});
-    setSaving(false);
-    onChanged();
   }
 
   async function saveEditPayment(id: number) {
     const parsed = parseFloat(editForm.amount);
     if (isNaN(parsed) || parsed <= 0) return;
     setSaving(true);
-    await updatePayment(id, {
+    const saved = await runAction(() => updatePayment(id, {
       amount: parsed,
       date: editForm.date,
-    });
+    }));
+    setSaving(false);
+    if (!saved) return;
     setEditingId(null);
     setEditForm({});
-    setSaving(false);
-    onChanged();
   }
 
   function getEditOffsetError(): string {
@@ -164,12 +177,13 @@ export default function TransactionList({
     return '';
   }
 
-  if (items.length === 0) {
+  if (items.length === 0 && !actionError) {
     return <p className="empty-list">No transactions yet.</p>;
   }
 
   return (
     <div className="transaction-list">
+      {actionError && <div className="form-error" role="alert">{actionError}</div>}
       <ul>
         {items.map((item) => {
           if (item.type === 'transaction') {

@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import request from 'supertest';
-import app from '../app';
+import { api } from './client';
 
 describe('Transactions API', () => {
   it('POST creates a transaction and returns 201', async () => {
-    const res = await request(app)
+    const res = await api()
       .post('/api/transactions')
       .send({
         description: 'Groceries',
@@ -21,24 +20,24 @@ describe('Transactions API', () => {
   });
 
   it('GET returns all transactions', async () => {
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({ description: 'A', amount: 10, date: '2024-01-01', paidBy: 'user1' });
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({ description: 'B', amount: 20, date: '2024-01-02', paidBy: 'user2' });
 
-    const res = await request(app).get('/api/transactions');
+    const res = await api().get('/api/transactions');
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(2);
   });
 
   it('PUT updates a transaction', async () => {
-    const created = await request(app)
+    const created = await api()
       .post('/api/transactions')
       .send({ description: 'Old', amount: 10, date: '2024-01-01', paidBy: 'user1' });
 
-    const res = await request(app)
+    const res = await api()
       .put(`/api/transactions/${created.body.id}`)
       .send({ description: 'Updated', amount: 20, date: '2024-01-02', paidBy: 'user2' });
     expect(res.status).toBe(200);
@@ -47,27 +46,27 @@ describe('Transactions API', () => {
   });
 
   it('PUT returns 404 for missing id', async () => {
-    const res = await request(app)
+    const res = await api()
       .put('/api/transactions/99999')
       .send({ description: 'X', amount: 10, date: '2024-01-01', paidBy: 'user1' });
     expect(res.status).toBe(404);
   });
 
   it('DELETE returns 204', async () => {
-    const created = await request(app)
+    const created = await api()
       .post('/api/transactions')
       .send({ description: 'ToDelete', amount: 10, date: '2024-01-01', paidBy: 'user1' });
 
-    const res = await request(app).delete(`/api/transactions/${created.body.id}`);
+    const res = await api().delete(`/api/transactions/${created.body.id}`);
     expect(res.status).toBe(204);
 
-    const list = await request(app).get('/api/transactions');
+    const list = await api().get('/api/transactions');
     expect(list.body).toHaveLength(0);
   });
 
   describe('Penny distribution', () => {
     it('assigns split_extra_to for odd-cent 50/50 splits', async () => {
-      const res1 = await request(app)
+      const res1 = await api()
         .post('/api/transactions')
         .send({
           description: 'Odd1',
@@ -79,7 +78,7 @@ describe('Transactions API', () => {
         });
       expect(res1.body.split_extra_to).toBe('user1');
 
-      const res2 = await request(app)
+      const res2 = await api()
         .post('/api/transactions')
         .send({
           description: 'Odd2',
@@ -95,7 +94,7 @@ describe('Transactions API', () => {
 
   describe('Offset mode', () => {
     it('POST with offsets computes correct split_user1_percent', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/transactions')
         .send({
           description: 'Offset test',
@@ -113,7 +112,7 @@ describe('Transactions API', () => {
     });
 
     it('rejects offsets that exceed total', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/transactions')
         .send({
           description: 'Bad offsets',
@@ -129,7 +128,7 @@ describe('Transactions API', () => {
     });
 
     it('rejects negative shares', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/transactions')
         .send({
           description: 'Negative share',
@@ -147,7 +146,7 @@ describe('Transactions API', () => {
     it('accepts valid offsets with correct shares', async () => {
       // $20 = 2000 cents, half = 1000
       // User1 +$3 = 1300, User2 -$3 = 700, sum = 2000
-      const res = await request(app)
+      const res = await api()
         .post('/api/transactions')
         .send({
           description: 'Valid offsets',
@@ -164,7 +163,7 @@ describe('Transactions API', () => {
     });
 
     it('zero offsets behave like 50/50', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/transactions')
         .send({
           description: 'Zero offsets',

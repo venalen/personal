@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Fuse from 'fuse.js';
 import { User, Transaction, Payment, Balance, RecurringRule } from '../types';
-import { fetchTransactions, fetchPayments, fetchBalance, fetchRecurring } from '../api';
+import { errorMessage, fetchTransactions, fetchPayments, fetchBalance, fetchRecurring } from '../api';
 import BalanceSummary from './BalanceSummary';
 import TransactionForm from './TransactionForm';
 import PaymentForm from './PaymentForm';
@@ -32,6 +32,7 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
   const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [loadError, setLoadError] = useState('');
 
   const displayName = currentUser === 'user1' ? user1Name : user2Name;
 
@@ -96,16 +97,21 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
   const isSearching = searchQuery.trim().length > 0;
 
   const loadData = useCallback(async () => {
-    const [txs, pays, bal, rules] = await Promise.all([
-      fetchTransactions(),
-      fetchPayments(),
-      fetchBalance(),
-      fetchRecurring(),
-    ]);
-    setTransactions(txs);
-    setPayments(pays);
-    setBalance(bal);
-    setRecurringRules(rules);
+    try {
+      const [txs, pays, bal, rules] = await Promise.all([
+        fetchTransactions(),
+        fetchPayments(),
+        fetchBalance(),
+        fetchRecurring(),
+      ]);
+      setTransactions(txs);
+      setPayments(pays);
+      setBalance(bal);
+      setRecurringRules(rules);
+      setLoadError('');
+    } catch (err) {
+      setLoadError(errorMessage(err));
+    }
   }, []);
 
   useEffect(() => {
@@ -121,6 +127,12 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
           <button className="switch-btn" onClick={onSwitchUser}>Switch</button>
         </div>
       </header>
+      {loadError && (
+        <div className="load-error" role="alert">
+          <span>Couldn't load the latest data. {loadError}</span>
+          <button onClick={loadData}>Retry</button>
+        </div>
+      )}
       <BalanceSummary currentUser={currentUser} balance={balance} user1Name={user1Name} user2Name={user2Name} />
       <div className="forms-row">
         <TransactionForm currentUser={currentUser} onCreated={loadData} user1Name={user1Name} user2Name={user2Name} />

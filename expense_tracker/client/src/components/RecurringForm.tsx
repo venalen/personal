@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { User, RecurringRule } from '../types';
-import { createRecurring, updateRecurring } from '../api';
+import { createRecurring, errorMessage, updateRecurring } from '../api';
 
 interface Props {
   currentUser: User;
@@ -24,6 +24,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [endDate, setEndDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (editingRule) {
@@ -83,12 +84,19 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
       endDate: endDate || undefined,
     };
 
-    if (editingRule) {
-      await updateRecurring(editingRule.id, data);
-    } else {
-      await createRecurring(data);
+    setSaveError('');
+    try {
+      if (editingRule) {
+        await updateRecurring(editingRule.id, data);
+      } else {
+        await createRecurring(data);
+      }
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      return;
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
     onSaved();
   }
 
@@ -220,6 +228,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
           {offsetError && <div className="split-error">{offsetError}</div>}
         </div>
       </div>
+      {saveError && <div className="form-error" role="alert">{saveError}</div>}
       <div className="recurring-form-actions">
         <button type="submit" disabled={submitting || !!offsetError || !dayValid}>
           {submitting ? 'Saving...' : editingRule ? 'Update' : 'Add Recurring'}

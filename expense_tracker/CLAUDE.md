@@ -17,7 +17,8 @@ To stop: `docker compose down` (add `-v` to also wipe the database volume).
 If you prefer running outside Docker:
 
 ```sh
-DATABASE_URL=postgresql://localhost/expense_tracker npm run dev
+cp .env.example .env   # first time only
+npm run dev
 ```
 
 This starts the server (port 3000) and client (Vite, port 5173+) via `concurrently`.
@@ -25,7 +26,8 @@ This starts the server (port 3000) and client (Vite, port 5173+) via `concurrent
 **Prerequisites:**
 - PostgreSQL 16 must be running locally
 - The `expense_tracker` database must exist: `/opt/homebrew/opt/postgresql@16/bin/createdb expense_tracker`
-- `DATABASE_URL` is required — without it, `pg` defaults to using the OS username as the database name
+- `DATABASE_URL` is required (set in `.env`) — without it, `pg` defaults to using the OS username as the database name
+- `APP_PASSPHRASE` is required (set in `.env`) — the server won't start without it, and it is the passphrase for signing in. Docker needs `.env` too
 
 **Port 3000 conflicts:** If the server fails with `EADDRINUSE`, kill the previous instance:
 
@@ -66,6 +68,8 @@ This runs vitest against a `expense_tracker_test` database (created automaticall
 - Payment CRUD
 - Balance calculation (percentage mode, offset mode, payments)
 - Penny distribution logic
+- Sign-in, sessions and the failed-attempt limit
+- Input validation and error handling
 - Server-side offset validation (rejects offsets that exceed total or produce negative shares)
 
 ### Prerequisites

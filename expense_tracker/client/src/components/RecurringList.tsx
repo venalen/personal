@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { User, RecurringRule } from '../types';
-import { deleteRecurring, activateRecurring, deactivateRecurring } from '../api';
+import { deleteRecurring, activateRecurring, deactivateRecurring, errorMessage } from '../api';
 import RecurringForm from './RecurringForm';
 
 interface Props {
@@ -14,23 +14,28 @@ interface Props {
 export default function RecurringList({ currentUser, rules, onChanged, user1Name, user2Name }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
+  const [actionError, setActionError] = useState('');
 
   function resolveName(user: string) {
     return user === 'user1' ? user1Name : user2Name;
   }
 
+  async function runAction(action: () => Promise<unknown>) {
+    setActionError('');
+    try {
+      await action();
+      onChanged();
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  }
+
   async function handleDelete(id: number) {
-    await deleteRecurring(id);
-    onChanged();
+    await runAction(() => deleteRecurring(id));
   }
 
   async function handleToggleActive(rule: RecurringRule) {
-    if (rule.active) {
-      await deactivateRecurring(rule.id);
-    } else {
-      await activateRecurring(rule.id);
-    }
-    onChanged();
+    await runAction(() => (rule.active ? deactivateRecurring(rule.id) : activateRecurring(rule.id)));
   }
 
   function handleEdit(rule: RecurringRule) {
@@ -68,6 +73,7 @@ export default function RecurringList({ currentUser, rules, onChanged, user1Name
         <h3>Recurring</h3>
         <button className="add-recurring-btn" onClick={() => setShowForm(true)}>+ Add</button>
       </div>
+      {actionError && <div className="form-error" role="alert">{actionError}</div>}
       {rules.length === 0 ? (
         <p className="recurring-empty">No recurring rules yet.</p>
       ) : (
