@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { User } from '../types';
 import { createTransaction, errorMessage } from '../api';
+import { today } from '../dates';
+import { inputsToOffsets, offsetShares } from '../offsets';
 
 interface Props {
   currentUser: User;
@@ -13,7 +15,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
   const [paidBy, setPaidBy] = useState<User>(currentUser);
   const [splitUser1Percent, setSplitUser1Percent] = useState(50);
   const [splitMode, setSplitMode] = useState<'percentage' | 'offset'>('percentage');
@@ -28,12 +30,8 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
   }, [currentUser]);
 
   const amountCents = Math.round((parseFloat(amount) || 0) * 100);
-  const user1OffsetCents = Math.round((parseFloat(splitOffsetUser1) || 0) * 100);
-  const user2OffsetCents = Math.round((parseFloat(splitOffsetUser2) || 0) * 100);
-  const halfCents = Math.round(amountCents / 2);
-
-  const user1ShareCents = halfCents + user1OffsetCents - user2OffsetCents;
-  const user2ShareCents = halfCents + user2OffsetCents - user1OffsetCents;
+  const offsets = inputsToOffsets(splitOffsetUser1, splitOffsetUser2);
+  const { user1Cents: user1ShareCents, user2Cents: user2ShareCents } = offsetShares(amountCents, offsets.user1Cents);
 
   let offsetError = '';
   if (splitMode === 'offset' && amountCents > 0) {
@@ -59,8 +57,8 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
         paidBy,
         splitUser1Percent: splitMode === 'percentage' ? splitUser1Percent : undefined,
         splitMode,
-        splitOffsetUser1Cents: splitMode === 'offset' ? user1OffsetCents - user2OffsetCents : undefined,
-        splitOffsetUser2Cents: splitMode === 'offset' ? user2OffsetCents - user1OffsetCents : undefined,
+        splitOffsetUser1Cents: splitMode === 'offset' ? offsets.user1Cents : undefined,
+        splitOffsetUser2Cents: splitMode === 'offset' ? offsets.user2Cents : undefined,
       });
     } catch (err) {
       setSaveError(errorMessage(err));
@@ -71,7 +69,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
     setDescription('');
     setNotes('');
     setAmount('');
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(today());
     setPaidBy(currentUser);
     setSplitUser1Percent(50);
     setSplitMode('percentage');

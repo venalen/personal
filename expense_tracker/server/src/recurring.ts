@@ -49,15 +49,33 @@ function advanceToNextMonth(current: Date, dayOfMonth: number): Date {
   return new Date(year, month - 1, clampedDay);
 }
 
-function toDateString(d: Date): string {
-  return d.toISOString().slice(0, 10);
+/** Formats a local date, such as the ones pg returns for DATE columns, as YYYY-MM-DD. */
+export function toDateString(d: Date): string {
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * Next occurrence after a rule is edited or resumed. A rule's next_occurrence is
+ * always in the first month it hasn't charged yet, so starting from that month
+ * keeps it to one charge per month.
+ */
+export function rescheduleOccurrence(
+  dayOfMonth: number,
+  currentNext: Date,
+  ...notBefore: Date[]
+): Date {
+  const firstUnchargedMonth = new Date(currentNext.getFullYear(), currentNext.getMonth(), 1);
+  const from = Math.max(firstUnchargedMonth.getTime(), ...notBefore.map((d) => d.getTime()));
+  return computeNextOccurrence(dayOfMonth, new Date(from));
 }
 
 /**
  * Generates any due recurring transactions.
- * Called at the start of GET /api/transactions.
- * Uses SELECT FOR UPDATE SKIP LOCKED to prevent duplicate generation
- * from concurrent requests.
+ * Called before reading anything it affects: transactions, balance and rules.
+ * Uses SELECT FOR UPDATE to prevent duplicate generation from concurrent requests.
+ * Requests wait for the lock rather than skip it, so that they all see the result.
  */
 export async function generateDueRecurring(pool: Pool): Promise<void> {
   try {
@@ -79,14 +97,14 @@ export async function generateDueRecurring(pool: Pool): Promise<void> {
       try {
         await client.query('BEGIN');
 
-        // Lock the rule row; skip if another request is already processing it
+        // Lock the rule row. If another request just processed it, it is no longer due.
         const lockResult = await client.query(
           `SELECT * FROM recurring_rules
            WHERE id = $1
              AND active = true
              AND next_occurrence <= CURRENT_DATE
              AND (end_date IS NULL OR end_date >= next_occurrence)
-           FOR UPDATE SKIP LOCKED`,
+           FOR UPDATE`,
           [id]
         );
 
@@ -108,7 +126,7 @@ export async function generateDueRecurring(pool: Pool): Promise<void> {
             rule.split_offset_user1_cents
           );
           const splitExtraTo = await computeSplitExtraToIfNeeded(
-            pool,
+            client,
             amountCents,
             rule.split_mode,
             finalPercent

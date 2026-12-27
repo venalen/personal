@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { User } from '../types';
 import { createPayment, errorMessage } from '../api';
+import { today } from '../dates';
 
 interface Props {
   currentUser: User;
@@ -13,7 +14,7 @@ export default function PaymentForm({ currentUser, onCreated, user1Name, user2Na
   const otherUser: User = currentUser === 'user1' ? 'user2' : 'user1';
   const otherName = currentUser === 'user1' ? user2Name : user1Name;
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(today());
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState('');
 
@@ -38,7 +39,7 @@ export default function PaymentForm({ currentUser, onCreated, user1Name, user2Na
       setSubmitting(false);
     }
     setAmount('');
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(today());
     onCreated();
   }
 
