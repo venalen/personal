@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { User, RecurringRule } from '../types';
 import { createRecurring, errorMessage, updateRecurring } from '../api';
+import { today } from '../dates';
+import { inputsToOffsets, offsetShares } from '../offsets';
 
 interface Props {
   currentUser: User;
@@ -21,7 +23,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
   const [splitOffsetUser1, setSplitOffsetUser1] = useState('');
   const [splitOffsetUser2, setSplitOffsetUser2] = useState('');
   const [dayOfMonth, setDayOfMonth] = useState('1');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(today());
   const [endDate, setEndDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -47,11 +49,8 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
   }, [editingRule]);
 
   const amountCents = Math.round((parseFloat(amount) || 0) * 100);
-  const user1OffsetCents = Math.round((parseFloat(splitOffsetUser1) || 0) * 100);
-  const user2OffsetCents = Math.round((parseFloat(splitOffsetUser2) || 0) * 100);
-  const halfCents = Math.round(amountCents / 2);
-  const user1ShareCents = halfCents + user1OffsetCents - user2OffsetCents;
-  const user2ShareCents = halfCents + user2OffsetCents - user1OffsetCents;
+  const offsets = inputsToOffsets(splitOffsetUser1, splitOffsetUser2);
+  const { user1Cents: user1ShareCents, user2Cents: user2ShareCents } = offsetShares(amountCents, offsets.user1Cents);
 
   let offsetError = '';
   if (splitMode === 'offset' && amountCents > 0) {
@@ -77,8 +76,8 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
       paidBy,
       splitUser1Percent: splitMode === 'percentage' ? splitUser1Percent : undefined,
       splitMode,
-      splitOffsetUser1Cents: splitMode === 'offset' ? user1OffsetCents - user2OffsetCents : undefined,
-      splitOffsetUser2Cents: splitMode === 'offset' ? user2OffsetCents - user1OffsetCents : undefined,
+      splitOffsetUser1Cents: splitMode === 'offset' ? offsets.user1Cents : undefined,
+      splitOffsetUser2Cents: splitMode === 'offset' ? offsets.user2Cents : undefined,
       dayOfMonth: parsedDay,
       startDate,
       endDate: endDate || undefined,

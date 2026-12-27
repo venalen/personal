@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Transaction, Payment, User } from '../types';
 import { deleteTransaction, deletePayment, errorMessage, updateTransaction, updatePayment } from '../api';
-import { inputsToOffsets, offsetsToInputs } from '../offsets';
+import { inputsToOffsets, offsetShares, offsetsToInputs } from '../offsets';
 
 interface Props {
   currentUser: User;
@@ -123,12 +123,10 @@ export default function TransactionList({
     const mode = (editForm.splitMode || 'percentage') as 'percentage' | 'offset';
     const offsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
     const amountCents = Math.round(parsed * 100);
-    const halfCents = Math.round(amountCents / 2);
 
     if (mode === 'offset') {
-      const user1Share = halfCents + offsets.user1Cents;
-      const user2Share = halfCents + offsets.user2Cents;
-      if (user1Share < 0 || user2Share < 0) return;
+      const shares = offsetShares(amountCents, offsets.user1Cents);
+      if (shares.user1Cents < 0 || shares.user2Cents < 0) return;
     }
 
     setSaving(true);
@@ -166,12 +164,9 @@ export default function TransactionList({
   function getEditOffsetError(): string {
     if (editForm.splitMode !== 'offset') return '';
     const amountCents = Math.round((parseFloat(editForm.amount) || 0) * 100);
-    const user1OffsetCents = Math.round((parseFloat(editForm.splitOffsetUser1) || 0) * 100);
-    const user2OffsetCents = Math.round((parseFloat(editForm.splitOffsetUser2) || 0) * 100);
-    const halfCents = Math.round(amountCents / 2);
-    const user1Share = halfCents + user1OffsetCents - user2OffsetCents;
-    const user2Share = halfCents + user2OffsetCents - user1OffsetCents;
-    if (amountCents > 0 && (user1Share < 0 || user2Share < 0)) {
+    const offsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
+    const shares = offsetShares(amountCents, offsets.user1Cents);
+    if (amountCents > 0 && (shares.user1Cents < 0 || shares.user2Cents < 0)) {
       return 'Offsets exceed the total amount';
     }
     return '';
@@ -193,11 +188,8 @@ export default function TransactionList({
             if (isEditing) {
               const editMode = editForm.splitMode || 'percentage';
               const editAmountCents = Math.round((parseFloat(editForm.amount) || 0) * 100);
-              const editUser1OffsetCents = Math.round((parseFloat(editForm.splitOffsetUser1) || 0) * 100);
-              const editUser2OffsetCents = Math.round((parseFloat(editForm.splitOffsetUser2) || 0) * 100);
-              const editHalf = Math.round(editAmountCents / 2);
-              const editUser1Share = editHalf + editUser1OffsetCents - editUser2OffsetCents;
-              const editUser2Share = editHalf + editUser2OffsetCents - editUser1OffsetCents;
+              const editOffsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
+              const editShares = offsetShares(editAmountCents, editOffsets.user1Cents);
               const editOffsetError = getEditOffsetError();
 
               return (
@@ -296,7 +288,7 @@ export default function TransactionList({
                         </div>
                         {editAmountCents > 0 && !editOffsetError && (
                           <div className="split-preview">
-                            {u1Short}: ${(editUser1Share / 100).toFixed(2)} / {u2Short}: ${(editUser2Share / 100).toFixed(2)}
+                            {u1Short}: ${(editShares.user1Cents / 100).toFixed(2)} / {u2Short}: ${(editShares.user2Cents / 100).toFixed(2)}
                           </div>
                         )}
                         {editOffsetError && <div className="split-error">{editOffsetError}</div>}
@@ -315,7 +307,7 @@ export default function TransactionList({
 
             let user1Cents: number;
             if (t.split_mode === 'offset') {
-              user1Cents = Math.round(t.amount_cents / 2) + t.split_offset_user1_cents;
+              user1Cents = offsetShares(t.amount_cents, t.split_offset_user1_cents).user1Cents;
             } else if (t.split_extra_to) {
               // Odd-cent 50/50: split_extra_to decides who gets the extra penny
               const half = Math.floor(t.amount_cents / 2);

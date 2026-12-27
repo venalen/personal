@@ -1,10 +1,13 @@
 import { Router, Request, Response } from 'express';
 import pool from '../db';
 import { asyncHandler } from '../errors';
+import { generateDueRecurring } from '../recurring';
 
 const router = Router();
 
 router.get('/', asyncHandler(async (_req: Request, res: Response) => {
+  await generateDueRecurring(pool);
+
   // Calculate balance from transactions using split_user1_percent
   // User1's share = ROUND(amount_cents * split_user1_percent / 100.0)
   // Positive = User2 owes User1, Negative = User1 owes User2

@@ -16,3 +16,9 @@ export function inputsToOffsets(user1Input: string, user2Input: string): { user1
   const user2 = Math.round((parseFloat(user2Input) || 0) * 100);
   return { user1Cents: user1 - user2, user2Cents: user2 - user1 };
 }
+
+/** What each user owes. As on the server, user1 takes the odd cent and user2 owes the rest. */
+export function offsetShares(amountCents: number, offsetUser1Cents: number): { user1Cents: number; user2Cents: number } {
+  const user1Cents = Math.round(amountCents / 2) + offsetUser1Cents;
+  return { user1Cents, user2Cents: amountCents - user1Cents };
+}

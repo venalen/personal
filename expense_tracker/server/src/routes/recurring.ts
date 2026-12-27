@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import pool from '../db';
-import { computeNextOccurrence } from '../recurring';
+import { computeNextOccurrence, generateDueRecurring, rescheduleOccurrence, toDateString } from '../recurring';
 import { asyncHandler } from '../errors';
 import { parseRecurring, validateId } from '../validation';
 
@@ -8,6 +8,7 @@ const router = Router();
 router.param('id', validateId);
 
 router.get('/', asyncHandler(async (_req: Request, res: Response) => {
+  await generateDueRecurring(pool);
   const result = await pool.query(
     `SELECT * FROM recurring_rules
      ORDER BY active DESC, created_at DESC`
@@ -50,7 +51,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response) => {
       dayOfMonth,
       startDate,
       endDate,
-      nextOccurrence.toISOString().slice(0, 10),
+      toDateString(nextOccurrence),
     ]
   );
   res.status(201).json(result.rows[0]);
@@ -71,50 +72,40 @@ router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
     endDate,
   } = parseRecurring(req.body);
 
-  // Get the current rule to check if day_of_month changed
-  const current = await pool.query('SELECT day_of_month FROM recurring_rules WHERE id = $1', [req.params.id]);
+  const current = await pool.query('SELECT next_occurrence FROM recurring_rules WHERE id = $1', [req.params.id]);
   if (current.rows.length === 0) {
     res.status(404).json({ error: 'Not found' });
     return;
   }
-
-  // Recalculate next_occurrence if day_of_month changed
-  let nextOccurrenceUpdate = '';
-  const params: (string | number | null)[] = [
-    description,
-    notes,
-    amountCents,
-    paidBy,
-    splitUser1Percent,
-    splitMode,
-    splitOffsetUser1Cents,
-    splitOffsetUser2Cents,
+  const nextOccurrence = rescheduleOccurrence(
     dayOfMonth,
-    startDate,
-    endDate,
-  ];
+    current.rows[0].next_occurrence,
+    new Date(startDate + 'T00:00:00')
+  );
 
-  if (current.rows[0].day_of_month !== dayOfMonth) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const nextOccurrence = computeNextOccurrence(dayOfMonth, today);
-    nextOccurrenceUpdate = `, next_occurrence = $12`;
-    params.push(nextOccurrence.toISOString().slice(0, 10));
-    params.push(req.params.id);
-  } else {
-    params.push(req.params.id);
-  }
-
-  const paramIdx = params.length;
   const result = await pool.query(
     `UPDATE recurring_rules
      SET description = $1, notes = $2, amount_cents = $3, paid_by = $4,
          split_user1_percent = $5, split_mode = $6,
          split_offset_user1_cents = $7, split_offset_user2_cents = $8,
-         day_of_month = $9, start_date = $10, end_date = $11${nextOccurrenceUpdate}
-     WHERE id = $${paramIdx}
+         day_of_month = $9, start_date = $10, end_date = $11, next_occurrence = $12
+     WHERE id = $13
      RETURNING *`,
-    params
+    [
+      description,
+      notes,
+      amountCents,
+      paidBy,
+      splitUser1Percent,
+      splitMode,
+      splitOffsetUser1Cents,
+      splitOffsetUser2Cents,
+      dayOfMonth,
+      startDate,
+      endDate,
+      toDateString(nextOccurrence),
+      req.params.id,
+    ]
   );
 
   if (result.rows.length === 0) {
@@ -142,8 +133,11 @@ router.put('/:id/deactivate', asyncHandler(async (req: Request, res: Response) =
 }));
 
 router.put('/:id/activate', asyncHandler(async (req: Request, res: Response) => {
-  // Recalculate next_occurrence from today
-  const current = await pool.query('SELECT day_of_month FROM recurring_rules WHERE id = $1', [req.params.id]);
+  // Resume from today, skipping the months it was paused
+  const current = await pool.query(
+    'SELECT day_of_month, next_occurrence, start_date FROM recurring_rules WHERE id = $1',
+    [req.params.id]
+  );
   if (current.rows.length === 0) {
     res.status(404).json({ error: 'Not found' });
     return;
@@ -151,11 +145,12 @@ router.put('/:id/activate', asyncHandler(async (req: Request, res: Response) => 
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const nextOccurrence = computeNextOccurrence(current.rows[0].day_of_month, today);
+  const { day_of_month, next_occurrence, start_date } = current.rows[0];
+  const nextOccurrence = rescheduleOccurrence(day_of_month, next_occurrence, start_date, today);
 
   const result = await pool.query(
     `UPDATE recurring_rules SET active = true, next_occurrence = $1 WHERE id = $2 RETURNING *`,
-    [nextOccurrence.toISOString().slice(0, 10), req.params.id]
+    [toDateString(nextOccurrence), req.params.id]
   );
   if (result.rows.length === 0) {
     res.status(404).json({ error: 'Not found' });

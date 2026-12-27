@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 
 /**
  * Validates that offset splits are zero-sum and don't produce negative shares.
@@ -12,9 +12,9 @@ export function validateOffsets(
   if (splitOffsetUser1Cents + splitOffsetUser2Cents !== 0) {
     return 'Invalid offset: offsets must sum to zero';
   }
-  const half = Math.round(amountCents / 2);
-  const u1Share = half + splitOffsetUser1Cents;
-  const u2Share = half + splitOffsetUser2Cents;
+  // As in the balance query: user1 takes the odd cent and user2 owes the rest
+  const u1Share = Math.round(amountCents / 2) + splitOffsetUser1Cents;
+  const u2Share = amountCents - u1Share;
   if (u1Share < 0 || u2Share < 0) {
     return 'Invalid offset: shares exceed total or are negative';
   }
@@ -24,16 +24,17 @@ export function validateOffsets(
 /**
  * Computes which user gets the extra penny for 50/50 splits on odd-cent amounts.
  * Alternates based on existing distribution across all transactions.
+ * Inside a database transaction, pass its client so uncommitted rows are counted.
  */
 export async function computeSplitExtraTo(
-  pool: Pool,
+  db: Pool | PoolClient,
   excludeId?: number
 ): Promise<string> {
   const query = excludeId
     ? "SELECT split_extra_to, COUNT(*) as cnt FROM transactions WHERE split_extra_to IS NOT NULL AND id != $1 GROUP BY split_extra_to"
     : "SELECT split_extra_to, COUNT(*) as cnt FROM transactions WHERE split_extra_to IS NOT NULL GROUP BY split_extra_to";
   const params = excludeId ? [excludeId] : [];
-  const countResult = await pool.query(query, params);
+  const countResult = await db.query(query, params);
   const counts: Record<string, number> = { user1: 0, user2: 0 };
   for (const row of countResult.rows) {
     counts[row.split_extra_to] = parseInt(row.cnt);
@@ -62,14 +63,14 @@ export function computeFinalPercent(
  * Returns null if penny distribution is not needed.
  */
 export async function computeSplitExtraToIfNeeded(
-  pool: Pool,
+  db: Pool | PoolClient,
   amountCents: number,
   splitMode: string,
   finalPercent: number,
   excludeId?: number
 ): Promise<string | null> {
   if (splitMode === 'percentage' && finalPercent === 50 && amountCents % 2 !== 0) {
-    return computeSplitExtraTo(pool, excludeId);
+    return computeSplitExtraTo(db, excludeId);
   }
   return null;
 }
