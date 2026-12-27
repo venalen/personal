@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { User } from '../types';
 import { createTransaction, errorMessage } from '../api';
 import { today } from '../dates';
-import { inputsToOffsets, offsetShares } from '../offsets';
+import { EVEN_SPLIT, splitError, splitToApi } from '../splits';
+import SplitFields from './SplitFields';
 
 interface Props {
   currentUser: User;
@@ -17,10 +18,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today());
   const [paidBy, setPaidBy] = useState<User>(currentUser);
-  const [splitUser1Percent, setSplitUser1Percent] = useState(50);
-  const [splitMode, setSplitMode] = useState<'percentage' | 'offset'>('percentage');
-  const [splitOffsetUser1, setSplitOffsetUser1] = useState('');
-  const [splitOffsetUser2, setSplitOffsetUser2] = useState('');
+  const [split, setSplit] = useState(EVEN_SPLIT);
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState('');
   const descriptionRef = useRef<HTMLInputElement>(null);
@@ -30,15 +28,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
   }, [currentUser]);
 
   const amountCents = Math.round((parseFloat(amount) || 0) * 100);
-  const offsets = inputsToOffsets(splitOffsetUser1, splitOffsetUser2);
-  const { user1Cents: user1ShareCents, user2Cents: user2ShareCents } = offsetShares(amountCents, offsets.user1Cents);
-
-  let offsetError = '';
-  if (splitMode === 'offset' && amountCents > 0) {
-    if (user1ShareCents < 0 || user2ShareCents < 0) {
-      offsetError = 'Offsets exceed the total amount';
-    }
-  }
+  const offsetError = splitError(amountCents, split);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,10 +45,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
         amount: parsed,
         date,
         paidBy,
-        splitUser1Percent: splitMode === 'percentage' ? splitUser1Percent : undefined,
-        splitMode,
-        splitOffsetUser1Cents: splitMode === 'offset' ? offsets.user1Cents : undefined,
-        splitOffsetUser2Cents: splitMode === 'offset' ? offsets.user2Cents : undefined,
+        ...splitToApi(amountCents, split),
       });
     } catch (err) {
       setSaveError(errorMessage(err));
@@ -71,10 +58,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
     setAmount('');
     setDate(today());
     setPaidBy(currentUser);
-    setSplitUser1Percent(50);
-    setSplitMode('percentage');
-    setSplitOffsetUser1('');
-    setSplitOffsetUser2('');
+    setSplit(EVEN_SPLIT);
     descriptionRef.current?.focus();
     onCreated();
   }
@@ -123,69 +107,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
         onChange={(e) => setDate(e.target.value)}
         required
       />
-      <div className="split-mode-toggle">
-        <button type="button" className={splitMode === 'percentage' ? 'active' : ''} onClick={() => setSplitMode('percentage')}>
-          Percentage
-        </button>
-        <button type="button" className={splitMode === 'offset' ? 'active' : ''} onClick={() => setSplitMode('offset')}>
-          + Offset
-        </button>
-      </div>
-      <div className="split-area">
-        <div className="split-select" style={splitMode !== 'percentage' ? { visibility: 'hidden' } : undefined}>
-          <label>Split:</label>
-          <div className="split-inputs">
-            <label>{user1Name}:</label>
-            <div className="percent-input-wrapper">
-              <input
-                type="number"
-                value={splitUser1Percent}
-                onChange={(e) => {
-                  const v = Math.max(0, Math.min(100, parseInt(e.target.value) || 0));
-                  setSplitUser1Percent(v);
-                }}
-                min="0"
-                max="100"
-              />
-              <span className="percent-suffix">%</span>
-            </div>
-            <label>{user2Name}:</label>
-            <span>{100 - splitUser1Percent}%</span>
-          </div>
-        </div>
-        <div className="split-select" style={splitMode !== 'offset' ? { visibility: 'hidden' } : undefined}>
-          <div className="split-offset-inputs">
-            <div className="split-offset-input">
-              <label>{user1Name}: +$</label>
-              <input
-                type="number"
-                value={splitOffsetUser1}
-                onChange={(e) => setSplitOffsetUser1(e.target.value)}
-                step="0.01"
-                disabled={!amountCents}
-                placeholder="0.00"
-              />
-            </div>
-            <div className="split-offset-input">
-              <label>{user2Name}: +$</label>
-              <input
-                type="number"
-                value={splitOffsetUser2}
-                onChange={(e) => setSplitOffsetUser2(e.target.value)}
-                step="0.01"
-                disabled={!amountCents}
-                placeholder="0.00"
-              />
-            </div>
-          </div>
-          {amountCents > 0 && !offsetError && (
-            <div className="split-preview">
-              {user1Name}: ${(user1ShareCents / 100).toFixed(2)} / {user2Name}: ${(user2ShareCents / 100).toFixed(2)}
-            </div>
-          )}
-          {offsetError && <div className="split-error">{offsetError}</div>}
-        </div>
-      </div>
+      <SplitFields amountCents={amountCents} split={split} onChange={setSplit} user1Name={user1Name} user2Name={user2Name} />
       {saveError && <div className="form-error" role="alert">{saveError}</div>}
       <button type="submit" disabled={submitting || !!offsetError}>
         {submitting ? 'Adding...' : 'Add Expense'}

@@ -1,4 +1,8 @@
-import { Transaction, Payment, Balance, RecurringRule } from './types';
+import {
+  Transaction, Payment, Balance, RecurringRule, User,
+  BankLine, Draft, DraftToAdd, ImportResult,
+} from './types';
+import { ApiSplit } from './splits';
 
 const BASE = '/api';
 
@@ -49,30 +53,22 @@ export async function fetchTransactions(): Promise<Transaction[]> {
   return request('/transactions');
 }
 
-export async function createTransaction(data: {
+export async function createTransaction(data: ApiSplit & {
   description: string;
   notes: string;
   amount: number;
   date: string;
   paidBy: string;
-  splitUser1Percent?: number;
-  splitMode?: 'percentage' | 'offset';
-  splitOffsetUser1Cents?: number;
-  splitOffsetUser2Cents?: number;
 }): Promise<Transaction> {
   return request('/transactions', 'POST', data);
 }
 
-export async function updateTransaction(id: number, data: {
+export async function updateTransaction(id: number, data: ApiSplit & {
   description: string;
   notes: string;
   amount: number;
   date: string;
   paidBy: string;
-  splitUser1Percent?: number;
-  splitMode?: 'percentage' | 'offset';
-  splitOffsetUser1Cents?: number;
-  splitOffsetUser2Cents?: number;
 }): Promise<Transaction> {
   return request(`/transactions/${id}`, 'PUT', data);
 }
@@ -113,15 +109,11 @@ export async function fetchRecurring(): Promise<RecurringRule[]> {
   return request('/recurring');
 }
 
-export async function createRecurring(data: {
+export async function createRecurring(data: ApiSplit & {
   description: string;
   notes: string;
   amount: number;
   paidBy: string;
-  splitUser1Percent?: number;
-  splitMode?: 'percentage' | 'offset';
-  splitOffsetUser1Cents?: number;
-  splitOffsetUser2Cents?: number;
   dayOfMonth: number;
   startDate: string;
   endDate?: string;
@@ -129,15 +121,11 @@ export async function createRecurring(data: {
   return request('/recurring', 'POST', data);
 }
 
-export async function updateRecurring(id: number, data: {
+export async function updateRecurring(id: number, data: ApiSplit & {
   description: string;
   notes: string;
   amount: number;
   paidBy: string;
-  splitUser1Percent?: number;
-  splitMode?: 'percentage' | 'offset';
-  splitOffsetUser1Cents?: number;
-  splitOffsetUser2Cents?: number;
   dayOfMonth: number;
   startDate: string;
   endDate?: string;
@@ -155,4 +143,32 @@ export async function activateRecurring(id: number): Promise<RecurringRule> {
 
 export async function deactivateRecurring(id: number): Promise<RecurringRule> {
   return request(`/recurring/${id}/deactivate`, 'PUT');
+}
+
+export async function importBankFile(user: User, csv: string): Promise<ImportResult> {
+  return request('/imports', 'POST', { user, csv });
+}
+
+export async function undoImport(user: User, importId: number): Promise<void> {
+  await request(`/imports/${importId}?user=${user}`, 'DELETE');
+}
+
+export async function fetchDrafts(user: User): Promise<Draft[]> {
+  return request(`/imports/drafts?user=${user}`);
+}
+
+export async function addDrafts(user: User, lines: DraftToAdd[]): Promise<void> {
+  await request('/imports/drafts/add', 'POST', { user, lines });
+}
+
+export async function skipDrafts(user: User, ids: number[]): Promise<void> {
+  await request('/imports/drafts/skip', 'POST', { user, ids });
+}
+
+export async function fetchSkipped(user: User): Promise<BankLine[]> {
+  return request(`/imports/skipped?user=${user}`);
+}
+
+export async function restoreSkipped(user: User, ids: number[]): Promise<void> {
+  await request('/imports/skipped/restore', 'POST', { user, ids });
 }

@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import pool from '../db';
-import { computeFinalPercent, computeSplitExtraToIfNeeded } from '../splits';
+import { computeFinalPercent, computeSplitExtraToIfNeeded, insertTransaction } from '../splits';
 import { generateDueRecurring } from '../recurring';
 import { asyncHandler } from '../errors';
 import { parseTransaction, validateId } from '../validation';
@@ -17,18 +17,7 @@ router.get('/', asyncHandler(async (_req: Request, res: Response) => {
 }));
 
 router.post('/', asyncHandler(async (req: Request, res: Response) => {
-  const { description, notes, amountCents, date, paidBy, splitUser1Percent, splitMode, splitOffsetUser1Cents, splitOffsetUser2Cents } = parseTransaction(req.body);
-
-  const finalPercent = computeFinalPercent(amountCents, splitMode, splitUser1Percent, splitOffsetUser1Cents);
-  const splitExtraTo = await computeSplitExtraToIfNeeded(pool, amountCents, splitMode, finalPercent);
-
-  const result = await pool.query(
-    `INSERT INTO transactions (description, notes, amount_cents, paid_by, split_extra_to, split_user1_percent, split_mode, split_offset_user1_cents, split_offset_user2_cents, date)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     RETURNING *`,
-    [description, notes, amountCents, paidBy, splitExtraTo, finalPercent, splitMode, splitOffsetUser1Cents, splitOffsetUser2Cents, date]
-  );
-  res.status(201).json(result.rows[0]);
+  res.status(201).json(await insertTransaction(pool, parseTransaction(req.body)));
 }));
 
 router.put('/:id', asyncHandler(async (req: Request, res: Response) => {

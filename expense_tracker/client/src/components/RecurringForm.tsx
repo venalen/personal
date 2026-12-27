@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { User, RecurringRule } from '../types';
 import { createRecurring, errorMessage, updateRecurring } from '../api';
 import { today } from '../dates';
-import { inputsToOffsets, offsetShares } from '../offsets';
+import { EVEN_SPLIT, splitError, splitFromSaved, splitToApi } from '../splits';
+import SplitFields from './SplitFields';
 
 interface Props {
   currentUser: User;
@@ -18,10 +19,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
   const [notes, setNotes] = useState('');
   const [amount, setAmount] = useState('');
   const [paidBy, setPaidBy] = useState<User>(currentUser);
-  const [splitUser1Percent, setSplitUser1Percent] = useState(50);
-  const [splitMode, setSplitMode] = useState<'percentage' | 'offset'>('percentage');
-  const [splitOffsetUser1, setSplitOffsetUser1] = useState('');
-  const [splitOffsetUser2, setSplitOffsetUser2] = useState('');
+  const [split, setSplit] = useState(EVEN_SPLIT);
   const [dayOfMonth, setDayOfMonth] = useState('1');
   const [startDate, setStartDate] = useState(today());
   const [endDate, setEndDate] = useState('');
@@ -34,14 +32,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
       setNotes(editingRule.notes || '');
       setAmount((editingRule.amount_cents / 100).toFixed(2));
       setPaidBy(editingRule.paid_by);
-      setSplitUser1Percent(editingRule.split_user1_percent);
-      setSplitMode(editingRule.split_mode);
-      if (editingRule.split_mode === 'offset') {
-        const u1 = editingRule.split_offset_user1_cents;
-        const u2 = editingRule.split_offset_user2_cents;
-        setSplitOffsetUser1(u1 > 0 ? (u1 / 100).toFixed(2) : '');
-        setSplitOffsetUser2(u2 > 0 ? (u2 / 100).toFixed(2) : '');
-      }
+      setSplit(splitFromSaved(editingRule.amount_cents, editingRule));
       setDayOfMonth(String(editingRule.day_of_month));
       setStartDate(editingRule.start_date.slice(0, 10));
       setEndDate(editingRule.end_date ? editingRule.end_date.slice(0, 10) : '');
@@ -49,15 +40,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
   }, [editingRule]);
 
   const amountCents = Math.round((parseFloat(amount) || 0) * 100);
-  const offsets = inputsToOffsets(splitOffsetUser1, splitOffsetUser2);
-  const { user1Cents: user1ShareCents, user2Cents: user2ShareCents } = offsetShares(amountCents, offsets.user1Cents);
-
-  let offsetError = '';
-  if (splitMode === 'offset' && amountCents > 0) {
-    if (user1ShareCents < 0 || user2ShareCents < 0) {
-      offsetError = 'Offsets exceed the total amount';
-    }
-  }
+  const offsetError = splitError(amountCents, split);
 
   const parsedDay = parseInt(dayOfMonth);
   const dayValid = !isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31;
@@ -74,10 +57,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
       notes,
       amount: parsed,
       paidBy,
-      splitUser1Percent: splitMode === 'percentage' ? splitUser1Percent : undefined,
-      splitMode,
-      splitOffsetUser1Cents: splitMode === 'offset' ? offsets.user1Cents : undefined,
-      splitOffsetUser2Cents: splitMode === 'offset' ? offsets.user2Cents : undefined,
+      ...splitToApi(amountCents, split),
       dayOfMonth: parsedDay,
       startDate,
       endDate: endDate || undefined,
@@ -164,69 +144,7 @@ export default function RecurringForm({ currentUser, onSaved, onCancel, user1Nam
           Next occurrence: {new Date(editingRule.next_occurrence.slice(0, 10) + 'T00:00:00').toLocaleDateString()}
         </div>
       )}
-      <div className="split-mode-toggle">
-        <button type="button" className={splitMode === 'percentage' ? 'active' : ''} onClick={() => setSplitMode('percentage')}>
-          Percentage
-        </button>
-        <button type="button" className={splitMode === 'offset' ? 'active' : ''} onClick={() => setSplitMode('offset')}>
-          + Offset
-        </button>
-      </div>
-      <div className="split-area">
-        <div className="split-select" style={splitMode !== 'percentage' ? { visibility: 'hidden' } : undefined}>
-          <label>Split:</label>
-          <div className="split-inputs">
-            <label>{user1Name}:</label>
-            <div className="percent-input-wrapper">
-              <input
-                type="number"
-                value={splitUser1Percent}
-                onChange={(e) => {
-                  const v = Math.max(0, Math.min(100, parseInt(e.target.value) || 0));
-                  setSplitUser1Percent(v);
-                }}
-                min="0"
-                max="100"
-              />
-              <span className="percent-suffix">%</span>
-            </div>
-            <label>{user2Name}:</label>
-            <span>{100 - splitUser1Percent}%</span>
-          </div>
-        </div>
-        <div className="split-select" style={splitMode !== 'offset' ? { visibility: 'hidden' } : undefined}>
-          <div className="split-offset-inputs">
-            <div className="split-offset-input">
-              <label>{user1Name}: +$</label>
-              <input
-                type="number"
-                value={splitOffsetUser1}
-                onChange={(e) => setSplitOffsetUser1(e.target.value)}
-                step="0.01"
-                disabled={!amountCents}
-                placeholder="0.00"
-              />
-            </div>
-            <div className="split-offset-input">
-              <label>{user2Name}: +$</label>
-              <input
-                type="number"
-                value={splitOffsetUser2}
-                onChange={(e) => setSplitOffsetUser2(e.target.value)}
-                step="0.01"
-                disabled={!amountCents}
-                placeholder="0.00"
-              />
-            </div>
-          </div>
-          {amountCents > 0 && !offsetError && (
-            <div className="split-preview">
-              {user1Name}: ${(user1ShareCents / 100).toFixed(2)} / {user2Name}: ${(user2ShareCents / 100).toFixed(2)}
-            </div>
-          )}
-          {offsetError && <div className="split-error">{offsetError}</div>}
-        </div>
-      </div>
+      <SplitFields amountCents={amountCents} split={split} onChange={setSplit} user1Name={user1Name} user2Name={user2Name} />
       {saveError && <div className="form-error" role="alert">{saveError}</div>}
       <div className="recurring-form-actions">
         <button type="submit" disabled={submitting || !!offsetError || !dayValid}>

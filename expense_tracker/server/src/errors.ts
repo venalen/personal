@@ -28,7 +28,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   // Errors raised by Express itself, such as malformed JSON
   const status = err?.status;
   if (typeof status === 'number' && status >= 400 && status < 500) {
-    res.status(status).json({ error: status === 404 ? 'Not found' : 'Invalid request' });
+    const messages: Record<number, string> = { 404: 'Not found', 413: 'That file is too large' };
+    res.status(status).json({ error: messages[status] ?? 'Invalid request' });
     return;
   }
   console.error(`${req.method} ${req.path} failed:`, err);

@@ -1,6 +1,6 @@
 # Expense Tracker
 
-A shared expense tracker for two people. Log transactions, record payments, and see who owes whom. Supports percentage-based and offset-based splits.
+A shared expense tracker for two people. Log transactions, record payments, and see who owes whom. Supports percentage-based and offset-based splits: an offset is paid by one person alone and the rest is split evenly, so +$5 on $20 is $12.50 and $7.50.
 
 Built with React + Vite (client) and Express + PostgreSQL (server).
 
@@ -59,6 +59,18 @@ npm run dev
 
 This starts the server on port 3000 and the client on port 5173 (or next available) via `concurrently`.
 
+## Importing bank transactions
+
+"Import from bank" reads CSV exports from Chase (card and checking), Bank of America (card and checking) and Capital One (card). Lines land in the drafts of whoever is signed in, and only count towards the balance once added.
+
+- The bank and kind of account come from the file's columns. Lines the same person already imported from the same kind of account are left out, including ones that were skipped or whose expense was deleted. Use "skipped and removed" to bring one back.
+- Someone's two accounts of the same kind count as one, so an identical purchase on both (same day, amount and description) is imported once if they come from separate files.
+- Possible duplicates are flagged when an expense or payment has the same amount within 4 days.
+- Drafts are separated by name only. Anyone with the passphrase can switch names and see them.
+- The file itself isn't kept, but every line in it is stored in the database, including skipped ones.
+
+To support another bank, add its columns to `FORMATS` in `server/src/bankCsv.ts`. This repository is public, so never commit a real export.
+
 ## Seed Data
 
 Populate the database with sample transactions and payments across several months.
@@ -83,7 +95,7 @@ The seed script truncates existing data first, so it's safe to re-run.
 npm test
 ```
 
-Runs vitest against a `expense_tracker_test` database (created automatically by the pretest script). Covers sign-in, input validation, transaction/payment CRUD, balance calculation, and split logic. Then runs the client's offset tests.
+Runs vitest against a `expense_tracker_test` database (created automatically by the pretest script). Covers sign-in, input validation, transaction/payment CRUD, balance calculation, and split logic. Then runs the client's split tests.
 
 ### TypeScript checks
 
