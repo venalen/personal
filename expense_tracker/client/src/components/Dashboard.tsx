@@ -7,6 +7,7 @@ import TransactionForm from './TransactionForm';
 import PaymentForm from './PaymentForm';
 import TransactionList from './TransactionList';
 import RecurringList from './RecurringList';
+import ImportPanel from './ImportPanel';
 
 interface Props {
   currentUser: User;
@@ -33,6 +34,7 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loadError, setLoadError] = useState('');
+  const [importing, setImporting] = useState(false);
 
   const displayName = currentUser === 'user1' ? user1Name : user2Name;
 
@@ -126,6 +128,9 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
           <span>Logged in as <strong>{displayName}</strong></span>
           <button className="switch-btn" onClick={onSwitchUser}>Switch</button>
         </div>
+        <button className="switch-btn import-toggle" onClick={() => setImporting(!importing)}>
+          {importing ? 'Back to expenses' : 'Import from bank'}
+        </button>
       </header>
       {loadError && (
         <div className="load-error" role="alert">
@@ -134,45 +139,52 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
         </div>
       )}
       <BalanceSummary currentUser={currentUser} balance={balance} user1Name={user1Name} user2Name={user2Name} />
-      <div className="forms-row">
-        <TransactionForm currentUser={currentUser} onCreated={loadData} user1Name={user1Name} user2Name={user2Name} />
-        <PaymentForm currentUser={currentUser} onCreated={loadData} user1Name={user1Name} user2Name={user2Name} />
-      </div>
-      <RecurringList
-        currentUser={currentUser}
-        rules={recurringRules}
-        onChanged={loadData}
-        user1Name={user1Name}
-        user2Name={user2Name}
-      />
-      <div className="history-panel">
-        <input
-          type="text"
-          className="search-input"
-          placeholder="Search transactions..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <div className="month-tabs" style={isSearching ? { display: 'none' } : undefined}>
-          {availableMonths.map(ym => (
-            <button
-              key={ym}
-              className={`month-tab${activeMonth === ym ? ' active' : ''}`}
-              onClick={() => setSelectedMonth(ym === currentMonth ? null : ym)}
-            >
-              {formatMonthLabel(ym)}
-            </button>
-          ))}
-        </div>
-        <TransactionList
-          currentUser={currentUser}
-          transactions={isSearching ? (searchedTransactions ?? []) : filteredTransactions}
-          payments={isSearching ? (searchedPayments ?? []) : filteredPayments}
-          onChanged={loadData}
-          user1Name={user1Name}
-          user2Name={user2Name}
-        />
-      </div>
+      {importing ? (
+        // The key gives each person a fresh panel, without the other's drafts
+        <ImportPanel key={currentUser} currentUser={currentUser} onAdded={loadData} user1Name={user1Name} user2Name={user2Name} />
+      ) : (
+        <>
+          <div className="forms-row">
+            <TransactionForm currentUser={currentUser} onCreated={loadData} user1Name={user1Name} user2Name={user2Name} />
+            <PaymentForm currentUser={currentUser} onCreated={loadData} user1Name={user1Name} user2Name={user2Name} />
+          </div>
+          <RecurringList
+            currentUser={currentUser}
+            rules={recurringRules}
+            onChanged={loadData}
+            user1Name={user1Name}
+            user2Name={user2Name}
+          />
+          <div className="history-panel">
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Search transactions..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <div className="month-tabs" style={isSearching ? { display: 'none' } : undefined}>
+              {availableMonths.map(ym => (
+                <button
+                  key={ym}
+                  className={`month-tab${activeMonth === ym ? ' active' : ''}`}
+                  onClick={() => setSelectedMonth(ym === currentMonth ? null : ym)}
+                >
+                  {formatMonthLabel(ym)}
+                </button>
+              ))}
+            </div>
+            <TransactionList
+              currentUser={currentUser}
+              transactions={isSearching ? (searchedTransactions ?? []) : filteredTransactions}
+              payments={isSearching ? (searchedPayments ?? []) : filteredPayments}
+              onChanged={loadData}
+              user1Name={user1Name}
+              user2Name={user2Name}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

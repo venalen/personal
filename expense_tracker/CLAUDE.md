@@ -70,6 +70,7 @@ This runs vitest against a `expense_tracker_test` database (created automaticall
 - Penny distribution logic
 - Sign-in, sessions and the failed-attempt limit
 - Input validation and error handling
+- Bank CSV formats, repeat protection, and adding or skipping drafts
 - Server-side offset validation (rejects offsets that exceed total or produce negative shares)
 
 ### Prerequisites

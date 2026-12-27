@@ -2,13 +2,13 @@ import { RequestParamHandler } from 'express';
 import { HttpError } from './errors';
 import { validateOffsets } from './splits';
 
-const MAX_INT = 2147483647; // Postgres INTEGER
+export const MAX_INT = 2147483647; // Postgres INTEGER
 
 type Body = Record<string, unknown>;
 type User = 'user1' | 'user2';
 type SplitMode = 'percentage' | 'offset';
 
-function fail(message: string): never {
+export function fail(message: string): never {
   throw new HttpError(400, message);
 }
 
@@ -25,16 +25,19 @@ function parseAmountCents(value: unknown): number {
   return cents;
 }
 
+/** Whether this is a YYYY-MM-DD date that exists, unlike 2026-02-30. */
+export function isRealDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function parseDate(value: unknown, label: string): string {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000')) {
-    // Rejects days that don't exist, such as 2026-02-30
-    const date = new Date(`${value}T00:00:00Z`);
-    if (!isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value) return value;
-  }
+  if (typeof value === 'string' && isRealDate(value)) return value;
   return fail(`${label} must be a valid date`);
 }
 
-function parseUser(value: unknown, label: string): User {
+export function parseUser(value: unknown, label = 'User'): User {
   if (value !== 'user1' && value !== 'user2') fail(`${label} must be user1 or user2`);
   return value;
 }
@@ -78,6 +81,8 @@ function parseExpenseFields(body: Body) {
   };
 }
 
+export type TransactionFields = ReturnType<typeof parseTransaction>;
+
 export function parseTransaction(input: unknown) {
   const body = parseBody(input);
   return { ...parseExpenseFields(body), date: parseDate(body.date, 'Date') };
@@ -104,6 +109,32 @@ export function parsePayment(input: unknown) {
   const paidTo = parseUser(body.paidTo, 'Paid to');
   if (paidBy === paidTo) fail('A payment must be between two different people');
   return { ...parsePaymentUpdate(body), paidBy, paidTo };
+}
+
+export function parseImport(input: unknown) {
+  const body = parseBody(input);
+  return { user: parseUser(body.user), csv: parseText(body.csv, 'File') };
+}
+
+function parseIds(values: unknown[]): number[] {
+  const ids = values.map((id) => parseInteger(id, 1, MAX_INT, 'Invalid line'));
+  if (ids.length === 0) fail('Choose at least one line');
+  if (new Set(ids).size !== ids.length) fail('A line was included twice');
+  return ids;
+}
+
+export function parseLineIds(input: unknown) {
+  const body = parseBody(input);
+  if (!Array.isArray(body.ids)) fail('Choose at least one line');
+  return { user: parseUser(body.user), ids: parseIds(body.ids) };
+}
+
+/** Lines to add. The amount and date come from the bank, so they aren't accepted here. */
+export function parseLinesToAdd(input: unknown) {
+  const body = parseBody(input);
+  if (!Array.isArray(body.lines)) fail('Choose at least one line');
+  const lines = body.lines.map(parseBody);
+  return { user: parseUser(body.user), ids: parseIds(lines.map((l) => l.id)), lines };
 }
 
 /** For router.param('id', ...): an id that can't exist is a 404, not a database error. */

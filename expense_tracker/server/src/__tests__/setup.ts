@@ -9,7 +9,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE recurring_rules, transactions, payments RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE bank_imports, recurring_rules, transactions, payments RESTART IDENTITY CASCADE');
 });
 
 afterAll(async () => {

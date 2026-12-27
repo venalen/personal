@@ -1,3 +1,5 @@
+import type { ApiSplit } from './splits';
+
 export interface Transaction {
   id: number;
   description: string;
@@ -47,3 +49,36 @@ export interface Balance {
 }
 
 export type User = 'user1' | 'user2';
+
+export interface ImportResult {
+  importId: number;
+  account: string;
+  imported: number;
+  alreadyImported: number;
+  pending: number;
+}
+
+/** A line from a bank export that isn't on the expense sheet. */
+export interface BankLine {
+  id: number;
+  date: string;
+  /** Positive is money spent, negative is money received. */
+  amountCents: number;
+  rawDescription: string;
+  account: string;
+}
+
+export interface DraftToAdd extends ApiSplit {
+  id: number;
+  description: string;
+  notes: string;
+}
+
+export interface Draft extends BankLine {
+  description: string;
+  splitUser1Percent: number;
+  canAdd: boolean;
+  looksLikeTransfer: boolean;
+  duplicate: { type: 'expense' | 'payment'; description: string | null; date: string } | null;
+  suggested: boolean;
+}

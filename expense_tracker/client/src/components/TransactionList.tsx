@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Transaction, Payment, User } from '../types';
 import { deleteTransaction, deletePayment, errorMessage, updateTransaction, updatePayment } from '../api';
-import { inputsToOffsets, offsetShares, offsetsToInputs } from '../offsets';
+import { formatDate } from '../dates';
+import { EVEN_SPLIT, savedShares, splitError, splitFromSaved, splitToApi } from '../splits';
+import SplitFields from './SplitFields';
 
 interface Props {
   currentUser: User;
@@ -20,12 +22,6 @@ function formatDollars(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-function formatDate(dateStr: string): string {
-  const parts = dateStr.slice(0, 10).split('-').map(Number);
-  const d = new Date(parts[0], parts[1] - 1, parts[2]);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 type ListItem =
   | { type: 'transaction'; data: Transaction; sortDate: string; sortCreated: string }
   | { type: 'payment'; data: Payment; sortDate: string; sortCreated: string };
@@ -40,6 +36,7 @@ export default function TransactionList({
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Record<string, string>>({});
+  const [editSplit, setEditSplit] = useState(EVEN_SPLIT);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -87,7 +84,6 @@ export default function TransactionList({
   }
 
   function startEditTransaction(t: Transaction) {
-    const offsets = offsetsToInputs(t.split_offset_user1_cents, t.split_offset_user2_cents);
     setEditingId(`t-${t.id}`);
     setEditForm({
       description: t.description,
@@ -95,11 +91,8 @@ export default function TransactionList({
       amount: (t.amount_cents / 100).toFixed(2),
       date: t.date.slice(0, 10),
       paidBy: t.paid_by,
-      splitUser1Percent: String(t.split_user1_percent),
-      splitMode: t.split_mode || 'percentage',
-      splitOffsetUser1: t.split_mode === 'offset' ? offsets.user1 : '',
-      splitOffsetUser2: t.split_mode === 'offset' ? offsets.user2 : '',
     });
+    setEditSplit(splitFromSaved(t.amount_cents, t));
   }
 
   function startEditPayment(p: Payment) {
@@ -120,14 +113,8 @@ export default function TransactionList({
     const parsed = parseFloat(editForm.amount);
     if (!editForm.description || isNaN(parsed) || parsed <= 0) return;
 
-    const mode = (editForm.splitMode || 'percentage') as 'percentage' | 'offset';
-    const offsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
     const amountCents = Math.round(parsed * 100);
-
-    if (mode === 'offset') {
-      const shares = offsetShares(amountCents, offsets.user1Cents);
-      if (shares.user1Cents < 0 || shares.user2Cents < 0) return;
-    }
+    if (splitError(amountCents, editSplit)) return;
 
     setSaving(true);
     const saved = await runAction(() => updateTransaction(id, {
@@ -136,10 +123,7 @@ export default function TransactionList({
       amount: parsed,
       date: editForm.date,
       paidBy: editForm.paidBy,
-      splitUser1Percent: mode === 'percentage' ? parseInt(editForm.splitUser1Percent) : undefined,
-      splitMode: mode,
-      splitOffsetUser1Cents: mode === 'offset' ? offsets.user1Cents : undefined,
-      splitOffsetUser2Cents: mode === 'offset' ? offsets.user2Cents : undefined,
+      ...splitToApi(amountCents, editSplit),
     }));
     setSaving(false);
     if (!saved) return;
@@ -161,17 +145,6 @@ export default function TransactionList({
     setEditForm({});
   }
 
-  function getEditOffsetError(): string {
-    if (editForm.splitMode !== 'offset') return '';
-    const amountCents = Math.round((parseFloat(editForm.amount) || 0) * 100);
-    const offsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
-    const shares = offsetShares(amountCents, offsets.user1Cents);
-    if (amountCents > 0 && (shares.user1Cents < 0 || shares.user2Cents < 0)) {
-      return 'Offsets exceed the total amount';
-    }
-    return '';
-  }
-
   if (items.length === 0 && !actionError) {
     return <p className="empty-list">No transactions yet.</p>;
   }
@@ -186,11 +159,7 @@ export default function TransactionList({
             const isEditing = editingId === `t-${t.id}`;
 
             if (isEditing) {
-              const editMode = editForm.splitMode || 'percentage';
               const editAmountCents = Math.round((parseFloat(editForm.amount) || 0) * 100);
-              const editOffsets = inputsToOffsets(editForm.splitOffsetUser1, editForm.splitOffsetUser2);
-              const editShares = offsetShares(editAmountCents, editOffsets.user1Cents);
-              const editOffsetError = getEditOffsetError();
 
               return (
                 <li key={`t-${t.id}`} className="list-item transaction-item">
@@ -232,70 +201,15 @@ export default function TransactionList({
                       value={editForm.date}
                       onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
                     />
-                    <div className="split-mode-toggle">
-                      <button type="button" className={editMode === 'percentage' ? 'active' : ''} onClick={() => setEditForm({ ...editForm, splitMode: 'percentage' })}>
-                        Percentage
-                      </button>
-                      <button type="button" className={editMode === 'offset' ? 'active' : ''} onClick={() => setEditForm({ ...editForm, splitMode: 'offset' })}>
-                        + Offset
-                      </button>
-                    </div>
-                    <div className="split-area">
-                      <div className="split-select" style={editMode !== 'percentage' ? { visibility: 'hidden' } : undefined}>
-                        <div className="split-inputs">
-                          <label>{user1Name}:</label>
-                          <div className="percent-input-wrapper">
-                            <input
-                              type="number"
-                              value={editForm.splitUser1Percent}
-                              onChange={(e) => {
-                                const v = Math.max(0, Math.min(100, parseInt(e.target.value) || 0));
-                                setEditForm({ ...editForm, splitUser1Percent: String(v) });
-                              }}
-                              min="0"
-                              max="100"
-                            />
-                            <span className="percent-suffix">%</span>
-                          </div>
-                          <label>{user2Name}:</label>
-                          <span>{100 - (parseInt(editForm.splitUser1Percent) || 0)}%</span>
-                        </div>
-                      </div>
-                      <div className="split-select" style={editMode !== 'offset' ? { visibility: 'hidden' } : undefined}>
-                        <div className="split-offset-inputs">
-                          <div className="split-offset-input">
-                            <label>{user1Name}: +$</label>
-                            <input
-                              type="number"
-                              value={editForm.splitOffsetUser1}
-                              onChange={(e) => setEditForm({ ...editForm, splitOffsetUser1: e.target.value })}
-                              step="0.01"
-                              disabled={!editAmountCents}
-                              placeholder="0.00"
-                            />
-                          </div>
-                          <div className="split-offset-input">
-                            <label>{user2Name}: +$</label>
-                            <input
-                              type="number"
-                              value={editForm.splitOffsetUser2}
-                              onChange={(e) => setEditForm({ ...editForm, splitOffsetUser2: e.target.value })}
-                              step="0.01"
-                              disabled={!editAmountCents}
-                              placeholder="0.00"
-                            />
-                          </div>
-                        </div>
-                        {editAmountCents > 0 && !editOffsetError && (
-                          <div className="split-preview">
-                            {u1Short}: ${(editShares.user1Cents / 100).toFixed(2)} / {u2Short}: ${(editShares.user2Cents / 100).toFixed(2)}
-                          </div>
-                        )}
-                        {editOffsetError && <div className="split-error">{editOffsetError}</div>}
-                      </div>
-                    </div>
+                    <SplitFields
+                      amountCents={editAmountCents}
+                      split={editSplit}
+                      onChange={setEditSplit}
+                      user1Name={user1Name}
+                      user2Name={user2Name}
+                    />
                     <div className="edit-actions">
-                      <button className="save-btn" onClick={() => saveEditTransaction(t.id)} disabled={saving || !!editOffsetError}>
+                      <button className="save-btn" onClick={() => saveEditTransaction(t.id)} disabled={saving || !!splitError(editAmountCents, editSplit)}>
                         Save
                       </button>
                       <button className="cancel-btn" onClick={cancelEdit}>Cancel</button>
@@ -305,17 +219,7 @@ export default function TransactionList({
               );
             }
 
-            let user1Cents: number;
-            if (t.split_mode === 'offset') {
-              user1Cents = offsetShares(t.amount_cents, t.split_offset_user1_cents).user1Cents;
-            } else if (t.split_extra_to) {
-              // Odd-cent 50/50: split_extra_to decides who gets the extra penny
-              const half = Math.floor(t.amount_cents / 2);
-              user1Cents = t.split_extra_to === 'user1' ? half + 1 : half;
-            } else {
-              user1Cents = Math.round(t.amount_cents * t.split_user1_percent / 100);
-            }
-            const user2Cents = t.amount_cents - user1Cents;
+            const { user1Cents, user2Cents } = savedShares(t.amount_cents, t);
             const splitDisplay = `${u1Short}: ${formatDollars(user1Cents)} / ${u2Short}: ${formatDollars(user2Cents)}`;
 
             return (

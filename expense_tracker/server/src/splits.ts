@@ -1,4 +1,5 @@
 import { Pool, PoolClient } from 'pg';
+import type { TransactionFields } from './validation';
 
 /**
  * Validates that offset splits are zero-sum and don't produce negative shares.
@@ -73,4 +74,17 @@ export async function computeSplitExtraToIfNeeded(
     return computeSplitExtraTo(db, excludeId);
   }
   return null;
+}
+
+/** Adds an expense, working out who takes the odd cent. Returns the new row. */
+export async function insertTransaction(db: Pool | PoolClient, t: TransactionFields) {
+  const percent = computeFinalPercent(t.amountCents, t.splitMode, t.splitUser1Percent, t.splitOffsetUser1Cents);
+  const extraTo = await computeSplitExtraToIfNeeded(db, t.amountCents, t.splitMode, percent);
+  const { rows } = await db.query(
+    `INSERT INTO transactions (description, notes, amount_cents, paid_by, split_extra_to, split_user1_percent, split_mode, split_offset_user1_cents, split_offset_user2_cents, date)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING *`,
+    [t.description, t.notes, t.amountCents, t.paidBy, extraTo, percent, t.splitMode, t.splitOffsetUser1Cents, t.splitOffsetUser2Cents, t.date]
+  );
+  return rows[0];
 }

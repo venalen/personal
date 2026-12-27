@@ -370,6 +370,12 @@ body::after {
 }
 
 /* Split Percentage Inputs */
+.split-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 .split-area {
   display: grid;
 }
@@ -726,7 +732,8 @@ body::after {
 
 .split-offset-inputs {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
   width: 100%;
 }
 
@@ -734,11 +741,6 @@ body::after {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.85rem;
-}
-
-.split-offset-input label {
-  white-space: nowrap;
   font-size: 0.85rem;
 }
 
@@ -788,7 +790,8 @@ body::after {
 }
 
 /* Recurring Section */
-.recurring-section {
+.recurring-section,
+.import-section {
   background: #fff;
   border: 1px solid #ddd;
   border-radius: 8px;
@@ -803,7 +806,8 @@ body::after {
   margin-bottom: 0.75rem;
 }
 
-.recurring-header h3 {
+.recurring-header h3,
+.import-section h3 {
   font-size: 1rem;
 }
 
@@ -1014,4 +1018,135 @@ body::after {
 
 .recurring-form-actions .cancel-btn {
   padding: 0.5rem 1rem;
+}
+
+/* Bank import */
+.import-hint {
+  color: #666;
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.import-upload,
+.import-actions,
+.import-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.import-choices input[type='text'] {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: 0.4rem;
+  font-size: 0.9rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.import-list li.received {
+  position: relative;
+  color: #999;
+}
+
+.import-list li.received .import-line-text,
+.import-list li.received .item-amount {
+  opacity: 0.6;
+}
+
+/* Beside the checkbox. The bank's own wording stays visible underneath.
+   Also opens on tap, where there is no pointer to hover with */
+.import-tooltip {
+  position: absolute;
+  left: 1.9rem;
+  top: 0.5rem;
+  max-width: calc(100% - 1.9rem);
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  background: #333;
+  color: #fff;
+  font-size: 0.8rem;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.received:hover .import-tooltip {
+  opacity: 1;
+}
+
+.import-upload input[type='file'] {
+  max-width: 100%;
+}
+
+.import-section button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.import-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.import-list {
+  list-style: none;
+  margin-top: 0.75rem;
+}
+
+.import-list li {
+  padding: 0.6rem 0.25rem;
+  border-top: 1px solid #eee;
+}
+
+.import-list li.selected {
+  background: #f1f8f1;
+}
+
+.import-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.import-line input[type='checkbox'] {
+  margin-top: 0.35rem;
+}
+
+.import-line-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.import-note {
+  color: #9a5b00;
+  font-size: 0.85rem;
+}
+
+.import-choices {
+  margin: 0.5rem 0 0 1.5rem;
+}
+
+.import-choices .split-fields {
+  flex: 1 1 100%;
+}
+
+.import-choices .split-mode-toggle {
+  max-width: 16rem;
+}
+
+.import-toggle {
+  margin-top: 0.75rem;
+}
+
+.import-skipped > button {
+  margin-right: 0.5rem;
 }
