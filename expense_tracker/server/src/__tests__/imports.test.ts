@@ -32,7 +32,7 @@ describe('Bank imports', () => {
   it('puts lines in the importer\'s drafts without touching the sheet or balance', async () => {
     const res = await upload(CAFE + GROCER);
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ imported: 2, alreadyImported: 0, account: 'Chase card' });
+    expect(res.body).toMatchObject({ imported: 2, alreadyImportedIds: [], account: 'Chase card' });
     expect(await drafts()).toMatchObject([
       { description: 'Grocer', amountCents: 6000, date: '2026-03-02', splitUser1Percent: 50, suggested: false },
       { description: 'Cafe', amountCents: 451, date: '2026-03-01', rawDescription: 'CAFE 0042' },
@@ -54,7 +54,7 @@ describe('Bank imports', () => {
   describe('Repeat protection', () => {
     it('only brings in new lines from an overlapping export', async () => {
       await upload(CAFE);
-      expect((await upload(CAFE + GROCER)).body).toMatchObject({ imported: 1, alreadyImported: 1 });
+      expect((await upload(CAFE + GROCER)).body).toMatchObject({ imported: 1, alreadyImportedIds: [expect.any(Number)] });
       expect(await drafts()).toHaveLength(2);
     });
 
@@ -74,12 +74,12 @@ describe('Bank imports', () => {
       expect((await skip([cafe.id])).status).toBe(204);
       const [expense] = await sheet();
       await api().delete(`/api/transactions/${expense.id}`);
-      expect((await upload(CAFE + GROCER)).body).toMatchObject({ imported: 0, alreadyImported: 2 });
+      expect((await upload(CAFE + GROCER)).body).toMatchObject({ imported: 0, alreadyImportedIds: [expect.any(Number), expect.any(Number)] });
     });
 
     it('keeps identical purchases, and picks up one more in a later export', async () => {
       expect((await upload(CAFE + CAFE)).body.imported).toBe(2);
-      expect((await upload(CAFE + CAFE + CAFE)).body).toMatchObject({ imported: 1, alreadyImported: 2 });
+      expect((await upload(CAFE + CAFE + CAFE)).body).toMatchObject({ imported: 1, alreadyImportedIds: [expect.any(Number), expect.any(Number)] });
     });
 
     it('imports each line once when the same file is uploaded twice at the same time', async () => {
@@ -220,6 +220,52 @@ describe('Bank imports', () => {
     });
   });
 
+  it('says what became of each line that was already imported', async () => {
+    const csv = [CAFE, GROCER, row(3, 'BAKERY', '-3.00'), row(4, 'DELI', '-8.00'), row(5, 'FLORIST', '-9.00')].join('');
+    await upload(csv);
+    const [florist, deli, bakery, grocer, cafe] = await drafts();
+    await add([toLine(cafe), toLine(grocer)]);
+    await api().delete(`/api/transactions/${(await sheet()).find((t: Draft) => t.description === 'Grocer').id}`);
+    await skip([bakery.id, deli.id]);
+    await api().post('/api/imports/skipped/delete').send({ user: 'user1', ids: [deli.id] });
+
+    const { alreadyImportedIds: ids, imported } = (await upload(csv)).body;
+    expect(imported).toBe(0);
+    const res = await api().post('/api/imports/lines').send({ user: 'user1', ids });
+    expect(res.body.map((l: Draft) => [l.id, l.state])).toEqual([
+      [florist.id, 'draft'], [deli.id, 'deleted'], [bakery.id, 'skipped'], [grocer.id, 'expense-deleted'], [cafe.id, 'added'],
+    ]);
+    expect((await api().post('/api/imports/lines').send({ user: 'user2', ids })).body).toEqual([]);
+  });
+
+  it('hides deleted lines without importing them again, and can bring them back', async () => {
+    const remove = (ids: number[], user = 'user1') => api().post('/api/imports/skipped/delete').send({ user, ids });
+    const listed = async () => (await api().get('/api/imports/skipped?user=user1')).body;
+    await upload(CAFE + GROCER);
+    const [grocer, cafe] = await drafts();
+    await skip([cafe.id]);
+    expect((await remove([cafe.id], 'user2')).status).toBe(409);
+    expect((await remove([cafe.id, grocer.id])).status).toBe(409); // Grocer is still a draft
+    expect(await listed()).toHaveLength(1);
+
+    expect((await remove([cafe.id])).status).toBe(204);
+    expect(await listed()).toEqual([]);
+    expect((await upload(CAFE)).body).toMatchObject({ imported: 0, alreadyImportedIds: [cafe.id] });
+
+    expect((await api().post('/api/imports/skipped/restore').send({ user: 'user1', ids: [cafe.id] })).status).toBe(204);
+    expect(await drafts()).toHaveLength(2);
+  });
+
+  it('can\'t delete or move a line that is on the sheet', async () => {
+    await upload(CAFE);
+    const [cafe] = await drafts();
+    await add([toLine(cafe)]);
+    for (const action of ['delete', 'restore']) {
+      expect((await api().post(`/api/imports/skipped/${action}`).send({ user: 'user1', ids: [cafe.id] })).status).toBe(409);
+    }
+    expect(await sheet()).toHaveLength(1);
+  });
+
   it('suggests the last choice for the same merchant', async () => {
     await upload(CAFE + GROCER);
     const [grocer, cafe] = await drafts();
@@ -244,6 +290,6 @@ describe('Bank imports', () => {
     await add([toLine((await drafts())[0])]);
     await api().delete(`/api/imports/${importId}?user=user1`);
     expect(await sheet()).toHaveLength(1);
-    expect((await upload(CAFE + GROCER)).body).toMatchObject({ imported: 1, alreadyImported: 1 });
+    expect((await upload(CAFE + GROCER)).body).toMatchObject({ imported: 1, alreadyImportedIds: [expect.any(Number)] });
   });
 });
