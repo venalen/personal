@@ -31,6 +31,9 @@ interface Choices {
 /** Unsaved changes to a draft. Anything not set comes from the server's suggestion. */
 type Edits = Partial<Choices> & { selected?: boolean };
 
+/** What's running, so the button that started it can show a spinner. A number is the one line being restored. */
+type Task = 'load' | 'upload' | 'undo' | 'add' | 'skip' | 'restore' | number;
+
 function formatAmount(cents: number): string {
   return `${cents < 0 ? '+' : ''}$${(Math.abs(cents) / 100).toFixed(2)}`;
 }
@@ -48,6 +51,12 @@ function draftNotes(draft: Draft): string[] {
     notes.push(`Possible duplicate of ${match} on ${formatDate(draft.duplicate.date)}.`);
   }
   return notes;
+}
+
+/** Swaps the label for a spinner and a progress message while its task runs. */
+function BusyLabel({ busy, message, children }: { busy: boolean; message: string; children: React.ReactNode }) {
+  if (!busy) return <>{children}</>;
+  return <span role="status"><span className="spinner" aria-hidden="true" />{message}</span>;
 }
 
 function ChoicesForm({ draft, choices, onChange, user1Name, user2Name }: {
@@ -90,7 +99,8 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
   const [edits, setEdits] = useState<Record<number, Edits>>({});
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [task, setTask] = useState<Task | null>(null);
+  const busy = task !== null;
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -104,8 +114,8 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
   }, [currentUser]);
 
   /** Runs a change, then refreshes. The refresh also runs on failure, in case the list was out of date. */
-  const run = useCallback(async (action: () => Promise<void>) => {
-    setBusy(true);
+  const run = useCallback(async (name: Task, action: () => Promise<void>) => {
+    setTask(name);
     setError('');
     try {
       await action();
@@ -117,17 +127,17 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
     } catch (err) {
       setError(errorMessage(err));
     }
-    setBusy(false);
+    setTask(null);
   }, [load]);
 
   useEffect(() => {
-    run(async () => {});
+    run('load', async () => {});
   }, [run]);
 
   function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
-    run(async () => {
+    run('upload', async () => {
       setResult(null);
       setResult(await importBankFile(currentUser, await file.text()));
       setFile(null);
@@ -171,7 +181,9 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
             accept=".csv,text/csv"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
-          <button type="submit" className="save-btn" disabled={busy || !file}>Import</button>
+          <button type="submit" className="save-btn" disabled={busy || !file}>
+            <BusyLabel busy={task === 'upload'} message="Importing…">Import</BusyLabel>
+          </button>
         </div>
         {error && <div className="form-error" role="alert">{error}</div>}
         {result && (
@@ -186,12 +198,12 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
                 type="button"
                 className="cancel-btn"
                 disabled={busy}
-                onClick={() => run(async () => {
+                onClick={() => run('undo', async () => {
                   await undoImport(currentUser, result.importId);
                   setResult(null);
                 })}
               >
-                Undo import
+                <BusyLabel busy={task === 'undo'} message="Undoing…">Undo import</BusyLabel>
               </button>
             )}
           </div>
@@ -201,7 +213,9 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
       <section className="import-section">
         <h3>Your drafts{rows.length > 0 && ` (${rows.length})`}</h3>
         {rows.length === 0 ? (
-          drafts && <p className="empty-list">Nothing to review</p>
+          <p className="empty-list">
+            <BusyLabel busy={task === 'load'} message="Loading drafts…">{drafts && 'Nothing to review'}</BusyLabel>
+          </p>
         ) : (
           <>
             <p className="import-hint">Tick the shared expenses. They're added as paid by you. Ones you added before from the same merchant are already ticked.</p>
@@ -209,7 +223,7 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
               <button
                 className="save-btn"
                 disabled={busy || selected.length === 0 || missingName || badOffset}
-                onClick={() => run(async () => {
+                onClick={() => run('add', async () => {
                   await addDrafts(currentUser, selected.map(({ draft, choices }) => ({
                     id: draft.id,
                     description: choices.description,
@@ -219,14 +233,18 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
                   onAdded();
                 })}
               >
-                Add {plural(selected.length, 'ticked expense')}
+                <BusyLabel busy={task === 'add'} message={`Adding ${plural(selected.length, 'expense')}…`}>
+                  Add {plural(selected.length, 'ticked expense')}
+                </BusyLabel>
               </button>
               <button
                 className="cancel-btn"
                 disabled={busy || unselected.length === 0}
-                onClick={() => run(() => skipDrafts(currentUser, unselected.map((row) => row.draft.id)))}
+                onClick={() => run('skip', () => skipDrafts(currentUser, unselected.map((row) => row.draft.id)))}
               >
-                Skip {unselected.length} unticked
+                <BusyLabel busy={task === 'skip'} message={`Skipping ${unselected.length}…`}>
+                  Skip {unselected.length} unticked
+                </BusyLabel>
               </button>
             </div>
             {missingName && <div className="form-error">Every ticked expense needs a name.</div>}
@@ -276,9 +294,9 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
             <button
               className="cancel-btn"
               disabled={busy}
-              onClick={() => run(() => restoreSkipped(currentUser, skipped.map((line) => line.id)))}
+              onClick={() => run('restore', () => restoreSkipped(currentUser, skipped.map((line) => line.id)))}
             >
-              Move all to drafts
+              <BusyLabel busy={task === 'restore'} message="Moving…">Move all to drafts</BusyLabel>
             </button>
           )}
           {showSkipped && (
@@ -293,9 +311,9 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
                   <button
                     className="cancel-btn"
                     disabled={busy}
-                    onClick={() => run(() => restoreSkipped(currentUser, [line.id]))}
+                    onClick={() => run(line.id, () => restoreSkipped(currentUser, [line.id]))}
                   >
-                    Move to drafts
+                    <BusyLabel busy={task === line.id} message="Moving…">Move to drafts</BusyLabel>
                   </button>
                 </li>
               ))}

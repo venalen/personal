@@ -5,7 +5,7 @@ import { asyncHandler, HttpError } from '../errors';
 import { formatLabel, readBankCsv } from '../bankCsv';
 import { looksLikeTransfer, merchantKey, readableName } from '../merchants';
 import { generateDueRecurring } from '../recurring';
-import { insertTransaction } from '../splits';
+import { insertTransactions } from '../splits';
 import { parseImport, parseLineIds, parseLinesToAdd, parseTransaction, parseUser, validateId } from '../validation';
 
 const router = Router();
@@ -154,21 +154,23 @@ router.post('/drafts/add', asyncHandler(async (req: Request, res: Response) => {
     requireAll(rows.length, ids.length);
     const drafts = new Map(rows.map((row) => [row.id, row]));
 
-    for (const line of lines) {
+    const created = await insertTransactions(client, lines.map((line) => {
       const draft = drafts.get(line.id);
       if (draft.amount_cents <= 0) throw new HttpError(400, "Refunds and deposits can't be added as expenses yet");
       // The bank decides the amount and date, and the account belongs to whoever imported it
-      const created = await insertTransaction(client, parseTransaction({
+      return parseTransaction({
         ...line,
         paidBy: user,
         amount: draft.amount_cents / 100,
         date: draft.date,
-      }));
-      await client.query(
-        "UPDATE import_lines SET status = 'added', transaction_id = $1, decided_at = NOW() WHERE id = $2",
-        [created.id, line.id]
-      );
-    }
+      });
+    }));
+    await client.query(
+      `UPDATE import_lines l SET status = 'added', transaction_id = a.transaction_id, decided_at = NOW()
+       FROM unnest($1::int[], $2::int[]) AS a(line_id, transaction_id)
+       WHERE l.id = a.line_id`,
+      [ids, created.map((t) => t.id)]
+    );
   });
   res.status(204).end();
 }));

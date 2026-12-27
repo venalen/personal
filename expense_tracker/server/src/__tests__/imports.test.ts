@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import app from '../app';
+import pool from '../db';
 import { api } from './client';
 
 const HEADER = 'Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n';
@@ -156,6 +157,32 @@ describe('Bank imports', () => {
       await upload(CAFE + CAFE);
       await add((await drafts()).map(toLine));
       expect((await sheet()).map((t: Draft) => t.split_extra_to).sort()).toEqual(['user1', 'user2']);
+    });
+
+    it('lets whoever has taken fewer odd cents catch up within one batch', async () => {
+      const typed = { description: 'Typed in', amount: 1.01, paidBy: 'user1', date: '2026-01-01', splitUser1Percent: 50 };
+      const ids = [];
+      for (let i = 0; i < 6; i++) ids.push((await api().post('/api/transactions').send(typed)).body.id);
+      // user1 took the 1st, 3rd and 5th, so deleting those leaves user2 three ahead
+      for (const id of [ids[0], ids[2], ids[4]]) await api().delete(`/api/transactions/${id}`);
+      await upload(CAFE.repeat(4));
+      await add((await drafts()).map(toLine));
+      const added = (await sheet()).filter((t: Draft) => t.description === 'Cafe');
+      expect(added.map((t: Draft) => t.split_extra_to).sort()).toEqual(['user1', 'user1', 'user1', 'user1']);
+    });
+
+    it('links each line in a batch to its own expense, whatever order they are sent in', async () => {
+      await upload(Array.from({ length: 9 }, (_, i) => row(i + 1, `SHOP ${'ABCDEFGHI'[i]}`, `-${i + 1}.00`)).join(''));
+      const sent = (await drafts()).sort((a, b) => (a.amountCents * 4) % 900 - (b.amountCents * 4) % 900);
+      expect((await add(sent.map((d) => ({ ...toLine(d), notes: d.rawDescription })))).status).toBe(204);
+      const { rows } = await pool.query(
+        `SELECT l.raw_description, l.amount_cents, t.notes, t.amount_cents AS expense_cents
+         FROM import_lines l JOIN transactions t ON t.id = l.transaction_id`
+      );
+      expect(rows).toHaveLength(9);
+      for (const line of rows) {
+        expect([line.notes, line.expense_cents]).toEqual([line.raw_description, line.amount_cents]);
+      }
     });
 
     it('adds nothing when one line is invalid, a refund, or someone else\'s', async () => {
