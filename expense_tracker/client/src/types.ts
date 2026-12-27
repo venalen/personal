@@ -85,5 +85,4 @@ export interface Draft extends BankLine {
   canAdd: boolean;
   looksLikeTransfer: boolean;
   duplicate: { type: 'expense' | 'payment'; description: string | null; date: string } | null;
-  suggested: boolean;
 }

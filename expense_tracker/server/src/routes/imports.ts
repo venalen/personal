@@ -146,7 +146,6 @@ router.get('/drafts', asyncHandler(async (req: Request, res: Response) => {
       canAdd,
       looksLikeTransfer: looksLikeTransfer(row.raw_description),
       duplicate,
-      suggested: canAdd && remembered && !duplicate,
       description: remembered ? row.earlier_description : readableName(row.raw_description),
       // An offset is an amount for one expense, so it doesn't carry over
       splitUser1Percent: remembered && row.split_mode === 'percentage' ? row.split_user1_percent : 50,

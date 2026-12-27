@@ -34,7 +34,7 @@ describe('Bank imports', () => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ imported: 2, alreadyImportedIds: [], account: 'Chase card' });
     expect(await drafts()).toMatchObject([
-      { description: 'Grocer', amountCents: 6000, date: '2026-03-02', splitUser1Percent: 50, suggested: false },
+      { description: 'Grocer', amountCents: 6000, date: '2026-03-02', splitUser1Percent: 50 },
       { description: 'Cafe', amountCents: 451, date: '2026-03-01', rawDescription: 'CAFE 0042' },
     ]);
     expect(await drafts('user2')).toEqual([]);
@@ -273,8 +273,8 @@ describe('Bank imports', () => {
     await skip([grocer.id]);
     await upload(row(8, 'CAFE 0099', '-7.00') + row(9, 'GROCER', '-8.00'));
     const [newGrocer, newCafe] = await drafts();
-    expect(newCafe).toMatchObject({ suggested: true, description: 'Our cafe', splitUser1Percent: 30 });
-    expect(newGrocer).toMatchObject({ suggested: false, description: 'Grocer' });
+    expect(newCafe).toMatchObject({ description: 'Our cafe', splitUser1Percent: 30 });
+    expect(newGrocer).toMatchObject({ description: 'Grocer' });
   });
 
   it('undoes an import so the file can be imported by the right person', async () => {
