@@ -224,7 +224,7 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
     const changed = edits[draft.id] ?? {};
     return {
       draft,
-      selected: draft.canAdd && (changed.selected ?? draft.suggested),
+      selected: draft.canAdd && (changed.selected ?? false),
       choices: {
         description: changed.description ?? draft.description,
         notes: changed.notes ?? '',
@@ -311,7 +311,7 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
           </p>
         ) : (
           <>
-            <p className="import-hint">Tick the shared expenses. They're added as paid by you. Ones you added before from the same merchant are already ticked.</p>
+            <p className="import-hint">Tick the shared expenses. They're added as paid by you. If you've added one from the same merchant before, its name and split are filled in for you.</p>
             <div className="import-actions">
               <button
                 className="save-btn"
