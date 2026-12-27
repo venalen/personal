@@ -59,8 +59,19 @@ router.post('/', asyncHandler(async (req: Request, res: Response) => {
         lines.map((l) => l.occurrence),
       ]
     );
-    const imported = inserted.rowCount ?? 0;
-    return { importId, account: label, imported, alreadyImported: lines.length - imported, pending };
+    const repeats = await client.query(
+      `SELECT l.id FROM import_lines l
+       JOIN unnest($1::text[], $2::int[]) AS f(fingerprint, occurrence) USING (fingerprint, occurrence)
+       WHERE l.imported_by = $3 AND l.format = $4 AND l.import_id <> $5`,
+      [lines.map((l) => l.fingerprint), lines.map((l) => l.occurrence), user, format, importId]
+    );
+    return {
+      importId,
+      account: label,
+      imported: inserted.rowCount ?? 0,
+      alreadyImportedIds: repeats.rows.map((row) => row.id),
+      pending,
+    };
   });
   res.status(201).json(result);
 }));
@@ -188,20 +199,45 @@ router.post('/drafts/skip', asyncHandler(async (req: Request, res: Response) => 
   res.status(204).end();
 }));
 
-// Lines that were skipped, or whose expense has since been deleted. A new import won't bring these back.
-const NOT_ON_SHEET = "(status = 'skipped' OR (status = 'added' AND transaction_id IS NULL))";
+// What the skipped list shows: lines that were skipped, or whose expense has since been deleted
+const IN_SKIPPED_LIST = "(status = 'skipped' OR (status = 'added' AND transaction_id IS NULL))";
+
+/** Lines by date, newest first, each with what became of it. */
+async function findLines(where: string, params: unknown[]) {
+  const { rows } = await pool.query(
+    `SELECT id, to_char(date, 'YYYY-MM-DD') AS date, amount_cents AS "amountCents",
+            raw_description AS "rawDescription", format,
+            CASE WHEN status = 'added' AND transaction_id IS NULL THEN 'expense-deleted' ELSE status END AS state
+     FROM import_lines
+     WHERE ${where}
+     ORDER BY import_lines.date DESC, id`,
+    params
+  );
+  return rows.map(({ format, ...line }) => ({ ...line, account: formatLabel(format) }));
+}
 
 router.get('/skipped', asyncHandler(async (req: Request, res: Response) => {
-  const user = parseUser(req.query.user);
-  const { rows } = await pool.query(
-    `SELECT l.id, to_char(l.date, 'YYYY-MM-DD') AS date, l.amount_cents AS "amountCents",
-            l.raw_description AS "rawDescription", l.format
-     FROM import_lines l
-     WHERE l.imported_by = $1 AND ${NOT_ON_SHEET}
-     ORDER BY l.date DESC, l.id`,
-    [user]
-  );
-  res.json(rows.map(({ format, ...line }) => ({ ...line, account: formatLabel(format) })));
+  res.json(await findLines(`imported_by = $1 AND ${IN_SKIPPED_LIST}`, [parseUser(req.query.user)]));
+}));
+
+/** Looks up lines by id. A POST because an export can have more of them than fit in a URL. */
+router.post('/lines', asyncHandler(async (req: Request, res: Response) => {
+  const { user, ids } = parseLineIds(req.body);
+  res.json(await findLines('imported_by = $1 AND id = ANY($2)', [user, ids]));
+}));
+
+/** Hides lines from the skipped list. They are still recognised in later exports. */
+router.post('/skipped/delete', asyncHandler(async (req: Request, res: Response) => {
+  const { user, ids } = parseLineIds(req.body);
+  await inTransaction(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE import_lines SET status = 'deleted'
+       WHERE id = ANY($1) AND imported_by = $2 AND ${IN_SKIPPED_LIST}`,
+      [ids, user]
+    );
+    requireAll(rowCount ?? 0, ids.length);
+  });
+  res.status(204).end();
 }));
 
 router.post('/skipped/restore', asyncHandler(async (req: Request, res: Response) => {
@@ -209,7 +245,7 @@ router.post('/skipped/restore', asyncHandler(async (req: Request, res: Response)
   await inTransaction(async (client) => {
     const { rowCount } = await client.query(
       `UPDATE import_lines SET status = 'draft', decided_at = NULL
-       WHERE id = ANY($1) AND imported_by = $2 AND ${NOT_ON_SHEET}`,
+       WHERE id = ANY($1) AND imported_by = $2 AND (status = 'deleted' OR ${IN_SKIPPED_LIST})`,
       [ids, user]
     );
     requireAll(rowCount ?? 0, ids.length);

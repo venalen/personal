@@ -1,6 +1,6 @@
 import {
   Transaction, Payment, Balance, RecurringRule, User,
-  BankLine, Draft, DraftToAdd, ImportResult,
+  HandledLine, Draft, DraftToAdd, ImportResult,
 } from './types';
 import { ApiSplit } from './splits';
 
@@ -165,8 +165,16 @@ export async function skipDrafts(user: User, ids: number[]): Promise<void> {
   await request('/imports/drafts/skip', 'POST', { user, ids });
 }
 
-export async function fetchSkipped(user: User): Promise<BankLine[]> {
+export async function fetchSkipped(user: User): Promise<HandledLine[]> {
   return request(`/imports/skipped?user=${user}`);
+}
+
+export async function fetchLines(user: User, ids: number[]): Promise<HandledLine[]> {
+  return request('/imports/lines', 'POST', { user, ids });
+}
+
+export async function deleteSkipped(user: User, ids: number[]): Promise<void> {
+  await request('/imports/skipped/delete', 'POST', { user, ids });
 }
 
 export async function restoreSkipped(user: User, ids: number[]): Promise<void> {

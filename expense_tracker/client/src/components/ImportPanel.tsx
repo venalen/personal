@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BankLine, Draft, ImportResult, User } from '../types';
+import { Draft, HandledLine, ImportResult, User } from '../types';
 import {
   addDrafts,
+  deleteSkipped,
   errorMessage,
   fetchDrafts,
+  fetchLines,
   fetchSkipped,
   importBankFile,
   restoreSkipped,
@@ -31,8 +33,8 @@ interface Choices {
 /** Unsaved changes to a draft. Anything not set comes from the server's suggestion. */
 type Edits = Partial<Choices> & { selected?: boolean };
 
-/** What's running, so the button that started it can show a spinner. A number is the one line being restored. */
-type Task = 'load' | 'upload' | 'undo' | 'add' | 'skip' | 'restore' | number;
+/** What's running, so the button that started it can show a spinner. */
+type Task = 'load' | 'upload' | 'undo' | 'add' | 'skip' | 'restore' | 'delete' | `restore ${number}` | `delete ${number}`;
 
 function formatAmount(cents: number): string {
   return `${cents < 0 ? '+' : ''}$${(Math.abs(cents) / 100).toFixed(2)}`;
@@ -57,6 +59,75 @@ function draftNotes(draft: Draft): string[] {
 function BusyLabel({ busy, message, children }: { busy: boolean; message: string; children: React.ReactNode }) {
   if (!busy) return <>{children}</>;
   return <span role="status"><span className="spinner" aria-hidden="true" />{message}</span>;
+}
+
+/** A heading that shows or hides what's under it. */
+function Toggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" className="import-heading" aria-expanded={open} onClick={onToggle}>
+      <span aria-hidden="true">{open ? '▾' : '▸'}</span> {children}
+    </button>
+  );
+}
+
+const STATE_LABELS: Record<HandledLine['state'], string> = {
+  draft: 'In your drafts',
+  added: 'On the expense sheet',
+  skipped: 'Skipped',
+  'expense-deleted': 'Added, but the expense was deleted',
+  deleted: 'Deleted from skipped',
+};
+
+function HandledLines({ lines, actions }: { lines: HandledLine[]; actions: (line: HandledLine) => React.ReactNode }) {
+  return (
+    <ul className="import-list import-handled">
+      {lines.map((line) => (
+        <li key={line.id} className="import-line">
+          <span className="import-line-text">
+            <span>{line.rawDescription}</span>
+            <span className="notes">{formatDate(line.date)} · {line.account} · {STATE_LABELS[line.state]}</span>
+          </span>
+          <span className="item-amount">{formatAmount(line.amountCents)}</span>
+          {actions(line)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The lines in the last file that were imported before. They're only fetched once opened. */
+function AlreadyImported({ user, ids, version, actions }: {
+  user: User;
+  ids: number[];
+  /** Changes whenever a line may have been dealt with, so the list is fetched again. */
+  version: unknown;
+  actions: (line: HandledLine) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [lines, setLines] = useState<HandledLine[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    fetchLines(user, ids).then(
+      (found) => { if (current) { setLines(found); setError(''); } },
+      (err) => { if (current) setError(errorMessage(err)); }
+    );
+    return () => { current = false; };
+  }, [open, user, ids, version]);
+
+  return (
+    <div>
+      <Toggle open={open} onToggle={() => setOpen(!open)}>Already imported ({ids.length})</Toggle>
+      {open && error && <div className="form-error" role="alert">{error}</div>}
+      {open && !error && (
+        <BusyLabel busy={!lines} message="Loading…">
+          {lines && <HandledLines lines={lines} actions={actions} />}
+        </BusyLabel>
+      )}
+    </div>
+  );
 }
 
 function ChoicesForm({ draft, choices, onChange, user1Name, user2Name }: {
@@ -94,7 +165,7 @@ function ChoicesForm({ draft, choices, onChange, user1Name, user2Name }: {
 
 export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name }: Props) {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
-  const [skipped, setSkipped] = useState<BankLine[]>([]);
+  const [skipped, setSkipped] = useState<HandledLine[]>([]);
   const [showSkipped, setShowSkipped] = useState(false);
   const [edits, setEdits] = useState<Record<number, Edits>>({});
   const [file, setFile] = useState<File | null>(null);
@@ -166,6 +237,19 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
   const missingName = selected.some((row) => !row.choices.description.trim());
   const badOffset = selected.some((row) => splitError(row.draft.amountCents, row.choices.split) !== '');
 
+  function restoreButton(line: HandledLine) {
+    return (
+      <button
+        type="button"
+        className="cancel-btn"
+        disabled={busy}
+        onClick={() => run(`restore ${line.id}`, () => restoreSkipped(currentUser, [line.id]))}
+      >
+        <BusyLabel busy={task === `restore ${line.id}`} message="Moving…">Move to drafts</BusyLabel>
+      </button>
+    );
+  }
+
   return (
     <>
       <form className="import-section" onSubmit={handleUpload}>
@@ -190,7 +274,7 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
           <div className="import-result" role="status">
             <span>
               {plural(result.imported, 'new line')} from {result.account}.
-              {result.alreadyImported > 0 && ` ${result.alreadyImported} already imported.`}
+              {result.alreadyImportedIds.length > 0 && ` ${result.alreadyImportedIds.length} already imported.`}
               {result.pending > 0 && ` ${result.pending} still pending, so left out.`}
             </span>
             {result.imported > 0 && (
@@ -207,6 +291,15 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
               </button>
             )}
           </div>
+        )}
+        {result && result.alreadyImportedIds.length > 0 && (
+          <AlreadyImported
+            key={result.importId}
+            user={currentUser}
+            ids={result.alreadyImportedIds}
+            version={drafts}
+            actions={(line) => line.state !== 'draft' && line.state !== 'added' && restoreButton(line)}
+          />
         )}
       </form>
 
@@ -286,38 +379,47 @@ export default function ImportPanel({ currentUser, onAdded, user1Name, user2Name
       </section>
 
       {skipped.length > 0 && (
-        <section className="import-section import-skipped">
-          <button className="cancel-btn" onClick={() => setShowSkipped(!showSkipped)}>
-            {showSkipped ? 'Hide' : 'Show'} skipped and removed ({skipped.length})
-          </button>
+        <section className="import-section">
+          <Toggle open={showSkipped} onToggle={() => setShowSkipped(!showSkipped)}>Skipped ({skipped.length})</Toggle>
           {showSkipped && (
-            <button
-              className="cancel-btn"
-              disabled={busy}
-              onClick={() => run('restore', () => restoreSkipped(currentUser, skipped.map((line) => line.id)))}
-            >
-              <BusyLabel busy={task === 'restore'} message="Moving…">Move all to drafts</BusyLabel>
-            </button>
-          )}
-          {showSkipped && (
-            <ul className="import-list">
-              {skipped.map((line) => (
-                <li key={line.id} className="import-line">
-                  <span className="import-line-text">
-                    <span>{line.rawDescription}</span>
-                    <span className="notes">{formatDate(line.date)} · {line.account}</span>
-                  </span>
-                  <span className="item-amount">{formatAmount(line.amountCents)}</span>
-                  <button
-                    className="cancel-btn"
-                    disabled={busy}
-                    onClick={() => run(line.id, () => restoreSkipped(currentUser, [line.id]))}
-                  >
-                    <BusyLabel busy={task === line.id} message="Moving…">Move to drafts</BusyLabel>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="import-hint">
+                Lines you skipped, or added and later deleted from the sheet. Deleting one here hides it, and it won't come back with your next export.
+              </p>
+              <div className="import-actions">
+                <button
+                  className="cancel-btn"
+                  disabled={busy}
+                  onClick={() => run('restore', () => restoreSkipped(currentUser, skipped.map((line) => line.id)))}
+                >
+                  <BusyLabel busy={task === 'restore'} message="Moving…">Move all to drafts</BusyLabel>
+                </button>
+                <button
+                  className="cancel-btn"
+                  disabled={busy}
+                  onClick={() => run('delete', () => deleteSkipped(currentUser, skipped.map((line) => line.id)))}
+                >
+                  <BusyLabel busy={task === 'delete'} message="Deleting…">Delete all</BusyLabel>
+                </button>
+              </div>
+              <HandledLines
+                lines={skipped}
+                actions={(line) => (
+                  <>
+                    {restoreButton(line)}
+                    <button
+                      className="delete-btn"
+                      aria-label={`Delete ${line.rawDescription}`}
+                      title="Delete"
+                      disabled={busy}
+                      onClick={() => run(`delete ${line.id}`, () => deleteSkipped(currentUser, [line.id]))}
+                    >
+                      {task === `delete ${line.id}` ? <span className="spinner" /> : '×'}
+                    </button>
+                  </>
+                )}
+              />
+            </>
           )}
         </section>
       )}

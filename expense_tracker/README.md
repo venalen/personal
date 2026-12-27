@@ -63,7 +63,7 @@ This starts the server on port 3000 and the client on port 5173 (or next availab
 
 "Import from bank" reads CSV exports from Chase (card and checking), Bank of America (card and checking) and Capital One (card). Lines land in the drafts of whoever is signed in, and only count towards the balance once added.
 
-- The bank and kind of account come from the file's columns. Lines the same person already imported from the same kind of account are left out, including ones that were skipped or whose expense was deleted. Use "skipped and removed" to bring one back.
+- The bank and kind of account come from the file's columns. Lines the same person already imported from the same kind of account are left out, including ones that were skipped or whose expense was deleted. After an import, "Already imported" lists those lines and what became of each. Lines under "Skipped" can be moved back to drafts, or deleted to hide them. Deleted lines still count as imported.
 - Someone's two accounts of the same kind count as one, so an identical purchase on both (same day, amount and description) is imported once if they come from separate files.
 - Possible duplicates are flagged when an expense or payment has the same amount within 4 days.
 - Drafts are separated by name only. Anyone with the passphrase can switch names and see them.

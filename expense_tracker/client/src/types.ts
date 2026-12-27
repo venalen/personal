@@ -54,11 +54,11 @@ export interface ImportResult {
   importId: number;
   account: string;
   imported: number;
-  alreadyImported: number;
+  alreadyImportedIds: number[];
   pending: number;
 }
 
-/** A line from a bank export that isn't on the expense sheet. */
+/** A line from a bank export. */
 export interface BankLine {
   id: number;
   date: string;
@@ -66,6 +66,11 @@ export interface BankLine {
   amountCents: number;
   rawDescription: string;
   account: string;
+}
+
+/** A line and what became of it. 'expense-deleted' was added, but its expense has since been deleted. */
+export interface HandledLine extends BankLine {
+  state: 'draft' | 'added' | 'skipped' | 'expense-deleted' | 'deleted';
 }
 
 export interface DraftToAdd extends ApiSplit {

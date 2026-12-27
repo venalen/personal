@@ -1163,6 +1163,17 @@ body::after {
   margin-top: 0.75rem;
 }
 
-.import-skipped > button {
-  margin-right: 0.5rem;
+.import-heading {
+  padding: 0.4rem 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+
+.import-handled {
+  max-height: 24rem;
+  overflow-y: auto;
 }
