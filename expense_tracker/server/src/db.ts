@@ -5,4 +5,9 @@ const pool = new Pool({
   ...(process.env.NODE_ENV === 'production' ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
+// Without a listener, a dropped idle connection crashes the process. The pool replaces it.
+pool.on('error', (err) => {
+  console.error('Idle database connection failed:', err);
+});
+
 export default pool;

@@ -1,7 +1,6 @@
-import dotenv from 'dotenv';
-import path from 'path';
-dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
+import './env';
 import app from './app';
+import { assertAuthConfigured } from './auth';
 import { migrate } from './migrate';
 
 const PORT = process.env.PORT || 3000;
@@ -20,6 +19,7 @@ async function waitForDb(retries = 10, delay = 3000) {
 }
 
 async function start() {
+  assertAuthConfigured();
   await waitForDb();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { User } from '../types';
-import { createPayment } from '../api';
+import { createPayment, errorMessage } from '../api';
 
 interface Props {
   currentUser: User;
@@ -15,6 +15,7 @@ export default function PaymentForm({ currentUser, onCreated, user1Name, user2Na
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -22,15 +23,22 @@ export default function PaymentForm({ currentUser, onCreated, user1Name, user2Na
     if (isNaN(parsed) || parsed <= 0) return;
 
     setSubmitting(true);
-    await createPayment({
-      amount: parsed,
-      date,
-      paidBy: currentUser,
-      paidTo: otherUser,
-    });
+    setSaveError('');
+    try {
+      await createPayment({
+        amount: parsed,
+        date,
+        paidBy: currentUser,
+        paidTo: otherUser,
+      });
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     setAmount('');
     setDate(new Date().toISOString().slice(0, 10));
-    setSubmitting(false);
     onCreated();
   }
 
@@ -52,6 +60,7 @@ export default function PaymentForm({ currentUser, onCreated, user1Name, user2Na
         onChange={(e) => setDate(e.target.value)}
         required
       />
+      {saveError && <div className="form-error" role="alert">{saveError}</div>}
       <button type="submit" disabled={submitting}>
         {submitting ? 'Recording...' : 'Record Payment'}
       </button>

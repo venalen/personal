@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { User } from '../types';
-import { createTransaction } from '../api';
+import { createTransaction, errorMessage } from '../api';
 
 interface Props {
   currentUser: User;
@@ -20,6 +20,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
   const [splitOffsetUser1, setSplitOffsetUser1] = useState('');
   const [splitOffsetUser2, setSplitOffsetUser2] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const descriptionRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -48,17 +49,25 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
     if (offsetError) return;
 
     setSubmitting(true);
-    await createTransaction({
-      description,
-      notes,
-      amount: parsed,
-      date,
-      paidBy,
-      splitUser1Percent: splitMode === 'percentage' ? splitUser1Percent : undefined,
-      splitMode,
-      splitOffsetUser1Cents: splitMode === 'offset' ? user1OffsetCents - user2OffsetCents : undefined,
-      splitOffsetUser2Cents: splitMode === 'offset' ? user2OffsetCents - user1OffsetCents : undefined,
-    });
+    setSaveError('');
+    try {
+      await createTransaction({
+        description,
+        notes,
+        amount: parsed,
+        date,
+        paidBy,
+        splitUser1Percent: splitMode === 'percentage' ? splitUser1Percent : undefined,
+        splitMode,
+        splitOffsetUser1Cents: splitMode === 'offset' ? user1OffsetCents - user2OffsetCents : undefined,
+        splitOffsetUser2Cents: splitMode === 'offset' ? user2OffsetCents - user1OffsetCents : undefined,
+      });
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     setDescription('');
     setNotes('');
     setAmount('');
@@ -68,7 +77,6 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
     setSplitMode('percentage');
     setSplitOffsetUser1('');
     setSplitOffsetUser2('');
-    setSubmitting(false);
     descriptionRef.current?.focus();
     onCreated();
   }
@@ -180,6 +188,7 @@ export default function TransactionForm({ currentUser, onCreated, user1Name, use
           {offsetError && <div className="split-error">{offsetError}</div>}
         </div>
       </div>
+      {saveError && <div className="form-error" role="alert">{saveError}</div>}
       <button type="submit" disabled={submitting || !!offsetError}>
         {submitting ? 'Adding...' : 'Add Expense'}
       </button>

@@ -24,6 +24,10 @@ In the dashboard: click your app service → **Variables** → **Add Reference V
 
 This injects the connection string into your app's environment. Without this, your app won't know how to reach the database.
 
+## Set the passphrase
+
+In the dashboard: click your app service → **Variables** → add `APP_PASSPHRASE`. Do this before deploying: the server won't start without it. Use a long, unique passphrase. Changing it signs everyone out.
+
 ## Dockerfile
 
 Railway can build from a Dockerfile or use Nixpacks. For a monorepo with separate client/server directories, a Dockerfile gives more control.

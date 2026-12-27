@@ -1,16 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import request from 'supertest';
-import app from '../app';
+import { api } from './client';
 
 describe('Balance API', () => {
   it('empty state returns balanceCents 0', async () => {
-    const res = await request(app).get('/api/balance');
+    const res = await api().get('/api/balance');
     expect(res.status).toBe(200);
     expect(res.body.balanceCents).toBe(0);
   });
 
   it('User1 pays $100 at 50/50 → balance 5000', async () => {
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({
         description: 'Dinner',
@@ -21,12 +20,12 @@ describe('Balance API', () => {
         splitMode: 'percentage',
       });
 
-    const res = await request(app).get('/api/balance');
+    const res = await api().get('/api/balance');
     expect(res.body.balanceCents).toBe(5000);
   });
 
   it('User2 pays $100 at 50/50 → balance -5000', async () => {
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({
         description: 'Dinner',
@@ -37,12 +36,12 @@ describe('Balance API', () => {
         splitMode: 'percentage',
       });
 
-    const res = await request(app).get('/api/balance');
+    const res = await api().get('/api/balance');
     expect(res.body.balanceCents).toBe(-5000);
   });
 
   it('custom split 70/30 → balance 3000', async () => {
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({
         description: 'Custom split',
@@ -54,12 +53,12 @@ describe('Balance API', () => {
       });
 
     // User1 paid 100, their share is 70 → User2 owes them 30 → balance = 3000
-    const res = await request(app).get('/api/balance');
+    const res = await api().get('/api/balance');
     expect(res.body.balanceCents).toBe(3000);
   });
 
   it('offset mode: User1 pays $100, User1 offset +$10 → balance 4000', async () => {
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({
         description: 'Offset test',
@@ -72,12 +71,12 @@ describe('Balance API', () => {
       });
 
     // User1 share = 5000 + 1000 = 6000, they paid 10000, balance = 10000 - 6000 = 4000
-    const res = await request(app).get('/api/balance');
+    const res = await api().get('/api/balance');
     expect(res.body.balanceCents).toBe(4000);
   });
 
   it('payment reduces balance to 0', async () => {
-    await request(app)
+    await api()
       .post('/api/transactions')
       .send({
         description: 'Dinner',
@@ -89,11 +88,11 @@ describe('Balance API', () => {
       });
 
     // Balance is 5000, User2 pays User1 $50
-    await request(app)
+    await api()
       .post('/api/payments')
       .send({ amount: 50, date: '2024-01-02', paidBy: 'user2', paidTo: 'user1' });
 
-    const res = await request(app).get('/api/balance');
+    const res = await api().get('/api/balance');
     expect(res.body.balanceCents).toBe(0);
   });
 });

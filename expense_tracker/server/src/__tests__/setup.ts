@@ -2,6 +2,8 @@ import { beforeAll, beforeEach, afterAll } from 'vitest';
 import { migrate } from '../migrate';
 import pool from '../db';
 
+process.env.APP_PASSPHRASE = 'test-passphrase';
+
 beforeAll(async () => {
   await migrate();
 });

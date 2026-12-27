@@ -1,66 +1,34 @@
 import { Router, Request, Response } from 'express';
 import pool from '../db';
-import { validateOffsets } from '../splits';
 import { computeNextOccurrence } from '../recurring';
+import { asyncHandler } from '../errors';
+import { parseRecurring, validateId } from '../validation';
 
 const router = Router();
+router.param('id', validateId);
 
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', asyncHandler(async (_req: Request, res: Response) => {
   const result = await pool.query(
     `SELECT * FROM recurring_rules
      ORDER BY active DESC, created_at DESC`
   );
   res.json(result.rows);
-});
+}));
 
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', asyncHandler(async (req: Request, res: Response) => {
   const {
     description,
     notes,
-    amount,
+    amountCents,
     paidBy,
-    splitUser1Percent = 50,
-    splitMode = 'percentage',
-    splitOffsetUser1Cents = 0,
-    splitOffsetUser2Cents = 0,
+    splitUser1Percent,
+    splitMode,
+    splitOffsetUser1Cents,
+    splitOffsetUser2Cents,
     dayOfMonth,
     startDate,
     endDate,
-  } = req.body;
-
-  if (!description || !description.trim()) {
-    res.status(400).json({ error: 'Description is required' });
-    return;
-  }
-
-  const amountCents = Math.round((parseFloat(amount) || 0) * 100);
-  if (amountCents <= 0) {
-    res.status(400).json({ error: 'Amount must be greater than 0' });
-    return;
-  }
-
-  if (!dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31) {
-    res.status(400).json({ error: 'Day of month must be between 1 and 31' });
-    return;
-  }
-
-  if (!startDate) {
-    res.status(400).json({ error: 'Start date is required' });
-    return;
-  }
-
-  if (endDate && endDate < startDate) {
-    res.status(400).json({ error: 'End date must be on or after start date' });
-    return;
-  }
-
-  if (splitMode === 'offset') {
-    const error = validateOffsets(amountCents, splitOffsetUser1Cents, splitOffsetUser2Cents);
-    if (error) {
-      res.status(400).json({ error });
-      return;
-    }
-  }
+  } = parseRecurring(req.body);
 
   const nextOccurrence = computeNextOccurrence(dayOfMonth, new Date(startDate + 'T00:00:00'));
 
@@ -72,7 +40,7 @@ router.post('/', async (req: Request, res: Response) => {
      RETURNING *`,
     [
       description,
-      notes || null,
+      notes,
       amountCents,
       paidBy,
       splitUser1Percent,
@@ -81,51 +49,27 @@ router.post('/', async (req: Request, res: Response) => {
       splitOffsetUser2Cents,
       dayOfMonth,
       startDate,
-      endDate || null,
+      endDate,
       nextOccurrence.toISOString().slice(0, 10),
     ]
   );
   res.status(201).json(result.rows[0]);
-});
+}));
 
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
   const {
     description,
     notes,
-    amount,
+    amountCents,
     paidBy,
-    splitUser1Percent = 50,
-    splitMode = 'percentage',
-    splitOffsetUser1Cents = 0,
-    splitOffsetUser2Cents = 0,
+    splitUser1Percent,
+    splitMode,
+    splitOffsetUser1Cents,
+    splitOffsetUser2Cents,
     dayOfMonth,
     startDate,
     endDate,
-  } = req.body;
-
-  if (!description || !description.trim()) {
-    res.status(400).json({ error: 'Description is required' });
-    return;
-  }
-
-  const amountCents = Math.round((parseFloat(amount) || 0) * 100);
-  if (amountCents <= 0) {
-    res.status(400).json({ error: 'Amount must be greater than 0' });
-    return;
-  }
-
-  if (!dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31) {
-    res.status(400).json({ error: 'Day of month must be between 1 and 31' });
-    return;
-  }
-
-  if (splitMode === 'offset') {
-    const error = validateOffsets(amountCents, splitOffsetUser1Cents, splitOffsetUser2Cents);
-    if (error) {
-      res.status(400).json({ error });
-      return;
-    }
-  }
+  } = parseRecurring(req.body);
 
   // Get the current rule to check if day_of_month changed
   const current = await pool.query('SELECT day_of_month FROM recurring_rules WHERE id = $1', [req.params.id]);
@@ -138,7 +82,7 @@ router.put('/:id', async (req: Request, res: Response) => {
   let nextOccurrenceUpdate = '';
   const params: (string | number | null)[] = [
     description,
-    notes || null,
+    notes,
     amountCents,
     paidBy,
     splitUser1Percent,
@@ -147,7 +91,7 @@ router.put('/:id', async (req: Request, res: Response) => {
     splitOffsetUser2Cents,
     dayOfMonth,
     startDate,
-    endDate || null,
+    endDate,
   ];
 
   if (current.rows[0].day_of_month !== dayOfMonth) {
@@ -178,14 +122,14 @@ router.put('/:id', async (req: Request, res: Response) => {
     return;
   }
   res.json(result.rows[0]);
-});
+}));
 
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', asyncHandler(async (req: Request, res: Response) => {
   await pool.query('DELETE FROM recurring_rules WHERE id = $1', [req.params.id]);
   res.status(204).end();
-});
+}));
 
-router.put('/:id/deactivate', async (req: Request, res: Response) => {
+router.put('/:id/deactivate', asyncHandler(async (req: Request, res: Response) => {
   const result = await pool.query(
     `UPDATE recurring_rules SET active = false WHERE id = $1 RETURNING *`,
     [req.params.id]
@@ -195,9 +139,9 @@ router.put('/:id/deactivate', async (req: Request, res: Response) => {
     return;
   }
   res.json(result.rows[0]);
-});
+}));
 
-router.put('/:id/activate', async (req: Request, res: Response) => {
+router.put('/:id/activate', asyncHandler(async (req: Request, res: Response) => {
   // Recalculate next_occurrence from today
   const current = await pool.query('SELECT day_of_month FROM recurring_rules WHERE id = $1', [req.params.id]);
   if (current.rows.length === 0) {
@@ -218,6 +162,6 @@ router.put('/:id/activate', async (req: Request, res: Response) => {
     return;
   }
   res.json(result.rows[0]);
-});
+}));
 
 export default router;

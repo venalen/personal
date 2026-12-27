@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import request from 'supertest';
-import app from '../app';
+import { api } from './client';
 import pool from '../db';
 import { computeNextOccurrence } from '../recurring';
 
@@ -17,7 +16,7 @@ describe('Recurring Rules API', () => {
 
   describe('CRUD', () => {
     it('POST creates a recurring rule and returns 201', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/recurring')
         .send(baseRule);
       expect(res.status).toBe(201);
@@ -29,17 +28,17 @@ describe('Recurring Rules API', () => {
     });
 
     it('GET returns all recurring rules', async () => {
-      await request(app).post('/api/recurring').send(baseRule);
-      await request(app).post('/api/recurring').send({ ...baseRule, description: 'Internet' });
+      await api().post('/api/recurring').send(baseRule);
+      await api().post('/api/recurring').send({ ...baseRule, description: 'Internet' });
 
-      const res = await request(app).get('/api/recurring');
+      const res = await api().get('/api/recurring');
       expect(res.status).toBe(200);
       expect(res.body).toHaveLength(2);
     });
 
     it('PUT updates a recurring rule', async () => {
-      const created = await request(app).post('/api/recurring').send(baseRule);
-      const res = await request(app)
+      const created = await api().post('/api/recurring').send(baseRule);
+      const res = await api()
         .put(`/api/recurring/${created.body.id}`)
         .send({ ...baseRule, description: 'Updated Rent', amount: 2500 });
       expect(res.status).toBe(200);
@@ -48,53 +47,53 @@ describe('Recurring Rules API', () => {
     });
 
     it('PUT returns 404 for missing id', async () => {
-      const res = await request(app)
+      const res = await api()
         .put('/api/recurring/99999')
         .send(baseRule);
       expect(res.status).toBe(404);
     });
 
     it('DELETE returns 204', async () => {
-      const created = await request(app).post('/api/recurring').send(baseRule);
-      const res = await request(app).delete(`/api/recurring/${created.body.id}`);
+      const created = await api().post('/api/recurring').send(baseRule);
+      const res = await api().delete(`/api/recurring/${created.body.id}`);
       expect(res.status).toBe(204);
 
-      const list = await request(app).get('/api/recurring');
+      const list = await api().get('/api/recurring');
       expect(list.body).toHaveLength(0);
     });
   });
 
   describe('Validation', () => {
     it('rejects missing description', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/recurring')
         .send({ ...baseRule, description: '' });
       expect(res.status).toBe(400);
     });
 
     it('rejects zero amount', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/recurring')
         .send({ ...baseRule, amount: 0 });
       expect(res.status).toBe(400);
     });
 
     it('rejects invalid day_of_month', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/recurring')
         .send({ ...baseRule, dayOfMonth: 32 });
       expect(res.status).toBe(400);
     });
 
     it('rejects end_date before start_date', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/recurring')
         .send({ ...baseRule, endDate: '2025-12-31' });
       expect(res.status).toBe(400);
     });
 
     it('rejects invalid offsets', async () => {
-      const res = await request(app)
+      const res = await api()
         .post('/api/recurring')
         .send({
           ...baseRule,
@@ -108,16 +107,16 @@ describe('Recurring Rules API', () => {
 
   describe('Activate / Deactivate', () => {
     it('deactivate sets active to false', async () => {
-      const created = await request(app).post('/api/recurring').send(baseRule);
-      const res = await request(app).put(`/api/recurring/${created.body.id}/deactivate`);
+      const created = await api().post('/api/recurring').send(baseRule);
+      const res = await api().put(`/api/recurring/${created.body.id}/deactivate`);
       expect(res.status).toBe(200);
       expect(res.body.active).toBe(false);
     });
 
     it('activate sets active to true and recalculates next_occurrence', async () => {
-      const created = await request(app).post('/api/recurring').send(baseRule);
-      await request(app).put(`/api/recurring/${created.body.id}/deactivate`);
-      const res = await request(app).put(`/api/recurring/${created.body.id}/activate`);
+      const created = await api().post('/api/recurring').send(baseRule);
+      await api().put(`/api/recurring/${created.body.id}/deactivate`);
+      const res = await api().put(`/api/recurring/${created.body.id}/activate`);
       expect(res.status).toBe(200);
       expect(res.body.active).toBe(true);
       // next_occurrence should be in the future
@@ -125,7 +124,7 @@ describe('Recurring Rules API', () => {
     });
 
     it('deactivate returns 404 for missing id', async () => {
-      const res = await request(app).put('/api/recurring/99999/deactivate');
+      const res = await api().put('/api/recurring/99999/deactivate');
       expect(res.status).toBe(404);
     });
   });
@@ -133,7 +132,7 @@ describe('Recurring Rules API', () => {
   describe('Generation', () => {
     it('generates a transaction when rule is due', async () => {
       // Create a rule with next_occurrence in the past
-      const created = await request(app).post('/api/recurring').send({
+      const created = await api().post('/api/recurring').send({
         ...baseRule,
         startDate: '2026-01-01',
       });
@@ -147,7 +146,7 @@ describe('Recurring Rules API', () => {
       );
 
       // GET /api/transactions triggers generation
-      const res = await request(app).get('/api/transactions');
+      const res = await api().get('/api/transactions');
       expect(res.status).toBe(200);
       expect(res.body).toHaveLength(1);
       expect(res.body[0].description).toBe('Rent');
@@ -156,7 +155,7 @@ describe('Recurring Rules API', () => {
     });
 
     it('catches up multiple months', async () => {
-      const created = await request(app).post('/api/recurring').send({
+      const created = await api().post('/api/recurring').send({
         ...baseRule,
         dayOfMonth: 15,
         startDate: '2025-01-01',
@@ -171,7 +170,7 @@ describe('Recurring Rules API', () => {
         [threeMonthsAgo.toISOString().slice(0, 10), created.body.id]
       );
 
-      const res = await request(app).get('/api/transactions');
+      const res = await api().get('/api/transactions');
       // Should have generated at least 3 transactions (possibly 4 depending on date)
       expect(res.body.length).toBeGreaterThanOrEqual(3);
       // All should reference the rule
@@ -181,7 +180,7 @@ describe('Recurring Rules API', () => {
     });
 
     it('does not generate for deactivated rules', async () => {
-      const created = await request(app).post('/api/recurring').send(baseRule);
+      const created = await api().post('/api/recurring').send(baseRule);
 
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
@@ -191,9 +190,9 @@ describe('Recurring Rules API', () => {
       );
 
       // Deactivate
-      await request(app).put(`/api/recurring/${created.body.id}/deactivate`);
+      await api().put(`/api/recurring/${created.body.id}/deactivate`);
 
-      const res = await request(app).get('/api/transactions');
+      const res = await api().get('/api/transactions');
       expect(res.body).toHaveLength(0);
     });
 
@@ -202,7 +201,7 @@ describe('Recurring Rules API', () => {
       yesterday.setDate(yesterday.getDate() - 1);
       const today = new Date();
 
-      const created = await request(app).post('/api/recurring').send({
+      const created = await api().post('/api/recurring').send({
         ...baseRule,
         startDate: '2025-01-01',
         endDate: today.toISOString().slice(0, 10),
@@ -215,19 +214,19 @@ describe('Recurring Rules API', () => {
       );
 
       // Trigger generation
-      await request(app).get('/api/transactions');
+      await api().get('/api/transactions');
 
       // Check rule is now inactive
-      const rules = await request(app).get('/api/recurring');
+      const rules = await api().get('/api/recurring');
       const rule = rules.body.find((r: { id: number }) => r.id === created.body.id);
       // The rule should have generated the transaction and then deactivated
       // (it depends on whether next_occurrence after advance exceeds end_date)
-      const txRes = await request(app).get('/api/transactions');
+      const txRes = await api().get('/api/transactions');
       expect(txRes.body.length).toBeGreaterThanOrEqual(1);
     });
 
     it('deleting a rule leaves generated transactions with null recurring_rule_id', async () => {
-      const created = await request(app).post('/api/recurring').send(baseRule);
+      const created = await api().post('/api/recurring').send(baseRule);
 
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
@@ -237,13 +236,13 @@ describe('Recurring Rules API', () => {
       );
 
       // Trigger generation
-      await request(app).get('/api/transactions');
+      await api().get('/api/transactions');
 
       // Delete the rule
-      await request(app).delete(`/api/recurring/${created.body.id}`);
+      await api().delete(`/api/recurring/${created.body.id}`);
 
       // Transactions should still exist but with null recurring_rule_id
-      const res = await request(app).get('/api/transactions');
+      const res = await api().get('/api/transactions');
       expect(res.body).toHaveLength(1);
       expect(res.body[0].recurring_rule_id).toBeNull();
     });
