@@ -15,6 +15,7 @@ import {
 import { formatDate } from '../dates';
 import { EVEN_SPLIT, Split, splitError, splitToApi } from '../splits';
 import SplitFields from './SplitFields';
+import Toggle from './Toggle';
 
 interface Props {
   currentUser: User;
@@ -59,15 +60,6 @@ function draftNotes(draft: Draft): string[] {
 function BusyLabel({ busy, message, children }: { busy: boolean; message: string; children: React.ReactNode }) {
   if (!busy) return <>{children}</>;
   return <span role="status"><span className="spinner" aria-hidden="true" />{message}</span>;
-}
-
-/** A heading that shows or hides what's under it. */
-function Toggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" className="import-heading" aria-expanded={open} onClick={onToggle}>
-      <span aria-hidden="true">{open ? '▾' : '▸'}</span> {children}
-    </button>
-  );
 }
 
 const STATE_LABELS: Record<HandledLine['state'], string> = {

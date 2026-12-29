@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { User, RecurringRule } from '../types';
 import { deleteRecurring, activateRecurring, deactivateRecurring, errorMessage } from '../api';
+import { formatDate, today } from '../dates';
 import RecurringForm from './RecurringForm';
+import Toggle from './Toggle';
 
 interface Props {
   currentUser: User;
@@ -11,9 +13,17 @@ interface Props {
   user2Name: string;
 }
 
+/** Whether a rule has no charges left before its end date. A paused rule can still have some. */
+function isCompleted(rule: RecurringRule): boolean {
+  if (!rule.end_date) return false;
+  const endDate = rule.end_date.slice(0, 10);
+  return rule.next_occurrence.slice(0, 10) > endDate || endDate < today();
+}
+
 export default function RecurringList({ currentUser, rules, onChanged, user1Name, user2Name }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [actionError, setActionError] = useState('');
 
   function resolveName(user: string) {
@@ -67,6 +77,43 @@ export default function RecurringList({ currentUser, rules, onChanged, user1Name
     );
   }
 
+  const current = rules.filter((rule) => !isCompleted(rule));
+  const completed = rules.filter(isCompleted);
+
+  function renderRule(rule: RecurringRule) {
+    const done = isCompleted(rule);
+    let status = `Next: ${formatDate(rule.next_occurrence)}`;
+    if (done && rule.end_date) status = `End date: ${formatDate(rule.end_date)}`;
+    else if (!rule.active) status = 'Paused';
+    return (
+      <li key={rule.id} className={`recurring-item${rule.active && !done ? '' : ' inactive'}`}>
+        <div className="recurring-item-main">
+          <span className="recurring-desc">{rule.description}</span>
+          <span className="recurring-amount">${(rule.amount_cents / 100).toFixed(2)}</span>
+        </div>
+        <div className="recurring-item-details">
+          <span>Day {rule.day_of_month}</span>
+          <span>Paid by {resolveName(rule.paid_by)}</span>
+          <span>
+            {rule.split_mode === 'percentage'
+              ? `${rule.split_user1_percent}/${100 - rule.split_user1_percent}`
+              : 'Offset'}
+          </span>
+          <span className="recurring-next-date">{status}</span>
+        </div>
+        <div className="recurring-item-actions">
+          <button className="recurring-action-btn" onClick={() => handleEdit(rule)}>Edit</button>
+          {!done && (
+            <button className="recurring-action-btn" onClick={() => handleToggleActive(rule)}>
+              {rule.active ? 'Pause' : 'Resume'}
+            </button>
+          )}
+          <button className="recurring-action-btn delete" onClick={() => handleDelete(rule.id)}>Delete</button>
+        </div>
+      </li>
+    );
+  }
+
   return (
     <div className="recurring-section">
       <div className="recurring-header">
@@ -74,39 +121,15 @@ export default function RecurringList({ currentUser, rules, onChanged, user1Name
         <button className="add-recurring-btn" onClick={() => setShowForm(true)}>+ Add</button>
       </div>
       {actionError && <div className="form-error" role="alert">{actionError}</div>}
-      {rules.length === 0 ? (
-        <p className="recurring-empty">No recurring rules yet.</p>
+      {current.length === 0 ? (
+        <p className="recurring-empty">{rules.length === 0 ? 'No recurring rules yet.' : 'No current recurring rules.'}</p>
       ) : (
-        <ul className="recurring-list">
-          {rules.map((rule) => (
-            <li key={rule.id} className={`recurring-item${rule.active ? '' : ' inactive'}`}>
-              <div className="recurring-item-main">
-                <span className="recurring-desc">{rule.description}</span>
-                <span className="recurring-amount">${(rule.amount_cents / 100).toFixed(2)}</span>
-              </div>
-              <div className="recurring-item-details">
-                <span>Day {rule.day_of_month}</span>
-                <span>Paid by {resolveName(rule.paid_by)}</span>
-                <span>
-                  {rule.split_mode === 'percentage'
-                    ? `${rule.split_user1_percent}/${100 - rule.split_user1_percent}`
-                    : 'Offset'}
-                </span>
-                <span className="recurring-next-date">
-                  Next: {new Date(rule.next_occurrence.slice(0, 10) + 'T00:00:00').toLocaleDateString()}
-                </span>
-              </div>
-              <div className="recurring-item-actions">
-                <button className="recurring-action-btn" onClick={() => handleEdit(rule)}>Edit</button>
-                <button className="recurring-action-btn" onClick={() => handleToggleActive(rule)}>
-                  {rule.active ? 'Pause' : 'Resume'}
-                </button>
-                <button className="recurring-action-btn delete" onClick={() => handleDelete(rule.id)}>Delete</button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <ul className="recurring-list">{current.map(renderRule)}</ul>
       )}
+      {completed.length > 0 && (
+        <Toggle open={showCompleted} onToggle={() => setShowCompleted(!showCompleted)}>Completed ({completed.length})</Toggle>
+      )}
+      {showCompleted && <ul className="recurring-list">{completed.map(renderRule)}</ul>}
     </div>
   );
 }
