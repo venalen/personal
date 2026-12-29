@@ -138,7 +138,7 @@ export default function Dashboard({ currentUser, onSwitchUser, user1Name, user2N
           <button onClick={loadData}>Retry</button>
         </div>
       )}
-      <BalanceSummary currentUser={currentUser} balance={balance} user1Name={user1Name} user2Name={user2Name} />
+      <BalanceSummary currentUser={currentUser} balance={balance} transactions={transactions} user1Name={user1Name} user2Name={user2Name} />
       {importing ? (
         // The key gives each person a fresh panel, without the other's drafts
         <ImportPanel key={currentUser} currentUser={currentUser} onAdded={loadData} user1Name={user1Name} user2Name={user2Name} />
