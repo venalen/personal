@@ -1,21 +1,31 @@
-import { join } from 'node:path'
 import { createApp } from './app.ts'
 import { createAuth } from './auth.ts'
 import { openStore } from './store.ts'
 
-// Railway sets the first when a volume is attached. Without one, every deploy
-// would erase the scores, so don't start.
-const folder = process.env.RAILWAY_VOLUME_MOUNT_PATH ?? process.env.DATA_DIR
-if (!folder) throw new Error('No place to keep scores. Attach a volume, or set DATA_DIR.')
-
+const url = process.env.DATABASE_URL
+if (!url) throw new Error('DATABASE_URL must be set.')
 const auth = createAuth(process.env.APP_PASSPHRASE)
-const store = openStore(join(folder, 'scores.db'))
+
+/** The database can be asleep too, and takes a moment to wake. */
+async function connect(tries = 10) {
+  for (;; tries--) {
+    try {
+      return await openStore(url!)
+    } catch (err) {
+      if (tries === 1) throw err
+      console.log('Database not ready, trying again in 3 seconds:', err instanceof Error ? err.message : err)
+      await new Promise(done => setTimeout(done, 3000))
+    }
+  }
+}
+
+const store = await connect()
 const server = createApp({ auth, store, allowedOrigin: process.env.ALLOWED_ORIGIN ?? 'https://venalen.github.io' })
 const port = Number(process.env.PORT ?? 3000)
 server.listen(port, () => console.log(`Listening on port ${port}`))
 
 // Railway sends this before replacing or sleeping the service.
 process.on('SIGTERM', () => {
-  server.close(() => { store.close(); process.exit(0) })
+  server.close(async () => { await store.close(); process.exit(0) })
   server.closeIdleConnections()
 })

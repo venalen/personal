@@ -1,13 +1,14 @@
 # Matching game API
 
-Keeps a second copy of the [matching game](../matching-game/)'s finished games and Daily streak, in case the phone loses them. Node and SQLite, with no runtime dependencies.
+Keeps a second copy of the [matching game](../matching-game/)'s finished games and Daily streak, in case the phone loses them. Node and PostgreSQL, with `pg` as the only runtime dependency.
 
+    createdb matching_game
     npm install
     npm test
     npm run typecheck
     npm run dev         # http://127.0.0.1:3000, for a game served by `npm start` in matching-game/
 
-Needs Node 24.15 or later, which runs the TypeScript files directly.
+Needs Node 22.18 or later, which runs the TypeScript files directly, and PostgreSQL. Tests create and drop their own databases on `TEST_DATABASE_URL`, or the local server if that isn't set.
 
 ## API
 
@@ -27,19 +28,33 @@ Needs Node 24.15 or later, which runs the TypeScript files directly.
 | Variable | Description |
 |---|---|
 | `APP_PASSPHRASE` | Required, at least 20 characters. `openssl rand -base64 24` makes a good one. |
-| `RAILWAY_VOLUME_MOUNT_PATH` | Where `scores.db` goes. Railway sets it when a volume is attached. The server won't start without it or `DATA_DIR`. |
-| `DATA_DIR` | The same, for running anywhere else. |
+| `DATABASE_URL` | Required. A Postgres database for this service alone. Tables are created when it starts. |
 | `ALLOWED_ORIGIN` | The site that may call the API from a browser. Defaults to `https://venalen.github.io`. |
 
 This repository is public, so never commit the passphrase.
 
 ## Setting up Railway
 
-1. Create an empty project and add a service from this repository, branch `master`. Deploys fail until step 4 is done.
-2. In the service's **Settings**, set the root directory to `/matching-game-api` and the config file path to `/matching-game-api/railway.json`. That file turns on sleeping when idle, and limits deploys to changes in this folder.
-3. Right-click the project canvas, create a volume, connect it to the service and set its mount path to `/data`.
-4. Add `APP_PASSPHRASE` under **Variables**, then deploy.
-5. Generate a domain under **Settings > Networking**. `/health` on it should answer `{"ok":true}`.
-6. Turn on weekly and monthly schedules in the volume's **Backups** tab.
+This is written for the Free plan, which allows one project, three services and one volume. So it runs in the expense tracker's project and shares its Postgres server, with a separate database and login that can't open the tracker's data.
 
-To move elsewhere, copy `scores.db` and run the Dockerfile with `DATA_DIR` set.
+1. Run `openssl rand -hex 24` twice, for a database password and a passphrase, and save both in a password manager.
+2. Open `psql` with `railway connect Postgres` and run this, with the database password filled in. `railway` is the tracker's database. The tracker signs in as `postgres`, so the last line doesn't affect it.
+
+   ```sql
+   CREATE ROLE matching_game LOGIN PASSWORD '<database password>';
+   CREATE DATABASE matching_game OWNER matching_game;
+   REVOKE CONNECT ON DATABASE railway FROM PUBLIC;
+   ```
+
+3. In the same project, add a service from this repository, branch `master`. Deploys fail until step 5 is done.
+4. In the service's **Settings**, set the root directory to `/matching-game-api` and the config file path to `/matching-game-api/railway.json`. That file limits deploys to changes in this folder.
+5. Under **Variables**, add these, then deploy. Don't use the tracker's own `DATABASE_URL`: that login can read everything.
+
+   ```
+   APP_PASSPHRASE=<passphrase>
+   DATABASE_URL=postgresql://matching_game:<database password>@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/matching_game
+   ```
+
+6. Generate a domain under **Settings > Networking**. `/health` on it should answer `{"ok":true}`.
+
+The Free plan's $5 of usage covers the whole project. If it runs out, the tracker stops too until the next billing cycle.

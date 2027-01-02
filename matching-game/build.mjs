@@ -5,9 +5,12 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { DESCRIPTION, NAME } from './src/name.ts'
 
+// The score backup's address. Empty leaves backups out of the game.
+const API_URL = process.env.API_URL ?? ''
+
 const bundle = entry => build({
   entryPoints: [entry], bundle: true, write: false, minify: true, format: 'iife', target: 'safari17',
-  charset: 'utf8', legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"' },
+  charset: 'utf8', legalComments: 'none', define: { 'process.env.NODE_ENV': '"production"', API_URL: JSON.stringify(API_URL) },
 }).then(r => r.outputFiles[0].text)
 
 const fill = (text, values) => text.replace(/%(\w+)%/g, (all, key) => values[key] ?? all)
