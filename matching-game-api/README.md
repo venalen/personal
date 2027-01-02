@@ -47,7 +47,10 @@ This is written for the Free plan, which allows one project, three services and 
    ```
 
 3. In the same project, add a service from this repository, branch `master`. Deploys fail until step 5 is done.
-4. In the service's **Settings**, set the root directory to `/matching-game-api` and the config file path to `/matching-game-api/railway.json`. That file limits deploys to changes in this folder.
+4. In the service's **Settings**, set these. Railway finds the Dockerfile by itself, and no longer reads `railway.json` for new services.
+   - **Root directory:** `/matching-game-api`
+   - **Watch paths:** `/matching-game-api/**`, so other changes in this repository don't redeploy it
+   - **Healthcheck path:** `/health`
 5. Under **Variables**, add these, then deploy. Don't use the tracker's own `DATABASE_URL`: that login can read everything.
 
    ```
