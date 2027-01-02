@@ -556,10 +556,10 @@ function History({ games: every, start, backup, onBackup, onDelete, onClose }: {
   }
   return (
     <Sheet title="Past games" onClose={onClose}
-      action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}>
-      <div className="tabs" role="group" aria-label="Mode">
+      action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}
+      top={<div className="tabs" role="group" aria-label="Mode">
         {MODES.map(m => <button key={m} id={`past-${m}`} aria-pressed={m === mode} onClick={() => { setMode(m); setEditing(false); setPicked([]) }}>{NAMES[m]}</button>)}
-      </div>
+      </div>}>
       {best && <p>{mode === 'sprint' ? 'Best sprint' : 'Best without hints'}: <strong>{result(best)}</strong></p>}
       {games.length === 0 ? <p>Each {mode === 'classic' ? 'game' : mode === 'two' ? 'two player game' : mode} you finish will be listed here with its {mode === 'sprint' ? 'matches' : mode === 'two' ? 'scores' : 'time'}.</p> : (
         <ol className="games">
