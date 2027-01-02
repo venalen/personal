@@ -3,10 +3,14 @@
 html,body,#root{height:100%}
 /* iOS can bring a Home Screen app back in a shortened page. A document this tall
    prompts it to give the full height back. */
-html{min-height:100lvh}
-body{margin:0;background:var(--scene,none) center/cover no-repeat var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+html{min-height:100lvh;overscroll-behavior:none}
+/* iOS lets a swipe pull even a page that can't scroll, so the page takes no swipes.
+   Only a panel with more than fits does (webkit.org/b/332417, webkit.org/b/243452). */
+body,.app,.app *{touch-action:pinch-zoom}
+.scrim .scrolls,.scrim .scrolls *{touch-action:pan-y pinch-zoom}
+body{margin:0;background:var(--scene,none) center/cover no-repeat var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 h2,h3,p,dl,dd{margin:0}
-button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 svg{display:block}
 .loading{padding:40vh 16px;text-align:center}
@@ -21,7 +25,8 @@ svg{display:block}
 .card:focus-visible{outline:0}
 .card:focus-visible .face{outline:3px solid var(--ink);outline-offset:2px}
 .picked .face,.match .face,.miss .face{box-shadow:0 0 0 4px var(--ring),0 8px 14px color-mix(in srgb,#000 28%,transparent);transform:translateY(-3px)}
-.hinted .face{box-shadow:inset 0 0 0 4px color-mix(in srgb,var(--ring) 60%,transparent)}
+/* An outline, not a shadow: themes set their own shadows, which would hide it. */
+.hinted .face{outline:4px dashed var(--ring)}
 .match .face{animation:lift .38s forwards}
 .miss .face{animation:shake .34s}
 /* On the card, not its face, so that it does not play again after a shake. */
@@ -61,12 +66,18 @@ nav svg,.round svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-w
 .note.on{opacity:1;transform:translate(-50%,0)}
 .at-bottom .note{bottom:calc(var(--b) + 6px)}
 
-.scrim{--sides:max(12px,var(--in-l),var(--in-r));--ends:max(12px,var(--in-t),var(--in-b));position:absolute;inset:0;display:grid;place-items:center;padding:var(--ends) max(12px,var(--in-r)) var(--ends) max(12px,var(--in-l))}
+.scrim{--sides:max(12px,var(--in-l),var(--in-r));--ends:max(12px,var(--in-t),var(--in-b));position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:var(--ends) var(--sides)}
 /* Fade the page instead of laying grey over it: iOS copies a full-screen layer's
    colour into its own status strip, and can leave it there. */
 main,.start{transition:opacity .15s}
 [inert]{opacity:.3}
-.sheet{width:min(100%,420px);max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 20px;border-radius:26px;background:var(--sheet);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 18%,transparent),0 12px 40px color-mix(in srgb,#000 35%,transparent);display:grid;gap:14px;animation:deal .2s}
+.sheet{width:min(100%,420px);max-height:100%;padding:18px 20px 20px;border-radius:26px;background:var(--sheet);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 18%,transparent),0 12px 40px color-mix(in srgb,#000 35%,transparent);display:flex;flex-direction:column;gap:14px;animation:deal .2s}
+.sheet>*{flex:none}
+/* The side room lets rings around buttons show past the edge. */
+.sheet>.body{flex:0 1 auto;display:grid;gap:14px;overflow-y:auto;overscroll-behavior:contain;margin:-6px -20px;padding:6px 20px}
+/* Long lists and text are cut off partway through a row, and fade, to show there's more. */
+.cap-games{max-height:324px}.cap-editing{max-height:276px}.cap-text{max-height:280px}
+.sheet>.body.scrolls{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
 .sheet:focus{outline:0}
 .sheet header{display:flex;justify-content:space-between;align-items:center}
 h2{font-size:28px;line-height:1.1}h3{font-size:16px}
@@ -100,11 +111,7 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .row>span{--size:20px;height:58px;border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
 .score{display:grid;gap:8px}.score div{display:flex;justify-content:space-between;align-items:baseline}.score dt{font-size:16px}.score dd{font-size:20px}
-/* Equal sides centre a panel on the screen, clear of the clock. On the closed
-   phone held upright only the small one fits that way, so the others centre on
-   the space beside the clock. */
-.scrim.small{padding-left:var(--sides);padding-right:var(--sides)}
-@media(min-width:600px){.scrim{padding-left:var(--sides);padding-right:var(--sides)}}
+@media(max-width:599px){.scrim{--sides:12px}}
 .small .sheet{width:min(100%,260px);text-align:center}
 .small header{justify-content:center}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
@@ -170,7 +177,6 @@ header h2{margin-right:auto}
 /* Two players, one at each end of the phone. */
 /* Two people's fingers must never add up to a pinch or a scroll. */
 .two,.two *{touch-action:none}
-.two .scrim *{touch-action:pan-y}
 .p0{--p:var(--p0)}.p1{--p:var(--p1)}
 .turn-0{--ring:var(--p0)}.turn-1{--ring:var(--p1)}
 .side{position:absolute;display:flex;align-items:center;gap:10px;text-align:center}

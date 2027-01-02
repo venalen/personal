@@ -1,9 +1,13 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 
-/** A panel over the board. A small one has only its title and its own button.
+/** A panel over the board. Its title stays put and the rest scrolls if it doesn't fit.
+    A small one has only its title and its own button.
+    `cap` keeps a long one short. `top` and `foot` stay put with the title, above and below what scrolls.
     `hold` ignores taps for a moment, for a panel that appears during fast play. */
-export function Sheet({ title, small, hold, action, onClose, children }: { title: string; small?: boolean; hold?: boolean; action?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, small, cap, hold, action, top, foot, onClose, children }: { title: string; small?: boolean; cap?: 'games' | 'editing' | 'text'; hold?: boolean; action?: ReactNode; top?: ReactNode; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
   const [held, setHeld] = useState(!!hold)
   useEffect(() => {
     const id = setTimeout(() => setHeld(false), 700)
@@ -13,6 +17,12 @@ export function Sheet({ title, small, hold, action, onClose, children }: { title
     const before = document.activeElement as HTMLElement | null
     panel.current?.focus()
     return () => before?.focus?.()
+  }, [])
+  useEffect(() => {
+    const el = body.current!
+    const size = new ResizeObserver(() => setScrolls(el.scrollHeight > el.clientHeight))
+    size.observe(el)
+    return () => size.disconnect()
   }, [])
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
@@ -34,7 +44,9 @@ export function Sheet({ title, small, hold, action, onClose, children }: { title
             <svg viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18" /></svg>
           </button>}
         </header>
-        {children}
+        {top}
+        <div className={`body ${scrolls ? 'scrolls' : ''} ${cap ? `cap-${cap}` : ''}`} ref={body}>{children}</div>
+        {foot}
       </div>
     </div>
   )
