@@ -22,7 +22,7 @@ await writeFile('dist/index.html', fill(html, { NAME, DESCRIPTION, CSS: css, JS:
 await writeFile('dist/manifest.webmanifest', JSON.stringify({
   name: NAME, short_name: NAME, description: DESCRIPTION,
   start_url: './', scope: './', display: 'standalone',
-  background_color: '#ffc93c', theme_color: '#ffc93c',
+  background_color: '#e6d8bd', theme_color: '#e6d8bd',
   icons: [192, 512].map(n => ({ src: `icons/${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })),
 }, null, 2))
 

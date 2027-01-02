@@ -2,12 +2,12 @@ import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 
 import { clashes, play, shuffle, type Card, type Triple } from './game.ts'
 import { layout, type Insets } from './layout.ts'
 import { store, type Save } from './save.ts'
-import { merge, type Finish } from './history.ts'
+import { bestOf, merge, type Finish } from './history.ts'
 import { resolveTheme, THEMES, type Theme } from './themes.ts'
 import { describe, SharedDefs, Symbols } from './CardFace.tsx'
 import { NAME } from './name.ts'
 import { Sheet } from './Sheet.tsx'
-import { useMedia, useScreen } from './useScreen.ts'
+import { useScreen } from './useScreen.ts'
 
 const WORDS = { count: 'number', shape: 'shape', color: 'colour', fill: 'fill' }
 const clock = (ms: number) => {
@@ -23,17 +23,19 @@ export function App({ saved }: { saved: Save }) {
   const [elapsed, setElapsed] = useState(saved.elapsed)
   const [themeId, setThemeId] = useState(saved.theme)
   const [showTime, setShowTime] = useState(saved.showTime)
-  const [best, setBest] = useState(saved.best)
   const [history, setHistory] = useState(saved.history)
   const [panel, setPanel] = useState<Panel>(null)
   const [home, setHome] = useState(true)
+  const best = bestOf(history)
   const [note, setNote] = useState('')
   const screen = useScreen()
-  const theme = resolveTheme(themeId, useMedia('(prefers-color-scheme: dark)'))
+  const theme = resolveTheme(themeId)
   const place = layout(screen, game.board.length)
 
   useLayoutEffect(() => {
     const root = document.documentElement
+    root.classList.toggle('glass', !!theme.glass)
+    root.style.setProperty('--scene', theme.scene ?? 'none')
     root.style.colorScheme = theme.dark ? 'dark' : 'light'
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme.bg)
     for (const [name, value] of Object.entries({ bg: theme.bg, ink: theme.ink, ring: theme.ring ?? theme.ink, card: theme.card, sheet: theme.sheet, c0: theme.colors[0], c1: theme.colors[1], c2: theme.colors[2] }))
@@ -41,8 +43,8 @@ export function App({ saved }: { saved: Save }) {
   }, [theme])
 
   useEffect(() => {
-    store({ game, elapsed, theme: themeId, showTime, best, history })
-  }, [game, elapsed, themeId, showTime, best, history])
+    store({ game, elapsed, theme: themeId, showTime, history })
+  }, [game, elapsed, themeId, showTime, history])
 
   // Time only runs while the board is in view. The ref has the exact total;
   // leaving the board adds the last part-second before a finish is recorded.
@@ -80,7 +82,6 @@ export function App({ saved }: { saved: Save }) {
   useEffect(() => {
     if (game.done && !wasDone.current) {
       setPanel('done')
-      if (!game.hints && (best === null || time.current < best)) setBest(time.current)
       const finish = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), ms: time.current, hints: game.hints }
       setHistory(h => merge(h, [finish]))
     }
@@ -153,17 +154,17 @@ export function App({ saved }: { saved: Save }) {
       )}
       {panel === 'help' && <Help theme={theme} onClose={() => setPanel(null)} />}
       {panel === 'colours' && <Sheet title="Colours" onClose={() => setPanel(null)}><Themes {...{ themeId, setThemeId }} /></Sheet>}
-      {panel === 'history' && <History games={history} best={best} onClose={() => setPanel(null)} />}
+      {panel === 'history' && <History games={history} best={best} onChange={setHistory} onClose={() => setPanel(null)} />}
       {panel === 'done' && (
         <Sheet title="Deck cleared" onClose={() => setPanel(null)}>
-          <p>You found {game.found.length} matches in {clock(elapsed)}. The last {game.board.length} cards have no match among them.</p>
+          <p className="total">{clock(elapsed)}</p>
           <dl className="score">
+            <div><dt>Best without hints</dt><dd>{best ? clock(best.ms) : 'None yet'}</dd></div>
+            <div><dt>Matches</dt><dd>{game.found.length}</dd></div>
             <div><dt>Wrong picks</dt><dd>{game.misses}</dd></div>
             <div><dt>Hints</dt><dd>{game.hints}</dd></div>
-            <div><dt>Best without hints</dt><dd>{best === null ? 'None yet' : clock(best)}</dd></div>
           </dl>
           <button id="again" className="main" onClick={restart}>Play again</button>
-          <button id="done-history" className="plain" onClick={() => setPanel('history')}>Past games</button>
         </Sheet>
       )}
     </div>
@@ -218,21 +219,16 @@ function Start({ game, elapsed, theme, covered, restart, onContinue, onOpen }: {
 }
 
 function Themes({ themeId, setThemeId }: { themeId: string; setThemeId: (id: string) => void }) {
-  const swatches = [{ id: 'auto', name: 'Automatic' }, ...THEMES]
   return (
     <div className="themes">
-      {swatches.map(({ id, name }) => {
-        const t = resolveTheme(id, false)
-        const night = resolveTheme('midnight', true)
-        return (
-          <button key={id} id={`theme-${id}`} aria-pressed={themeId === id} onClick={() => setThemeId(id)}>
-            <span className="swatch" style={{ background: id === 'auto' ? `linear-gradient(100deg,${t.bg} 50%,${night.bg} 50%)` : t.bg }}>
-              {id !== 'auto' && <i style={{ background: t.card }}>{t.colors.map(c => <b key={c} style={{ background: c }} />)}</i>}
-            </span>
-            {name}
-          </button>
-        )
-      })}
+      {THEMES.map(t => (
+        <button key={t.id} id={`theme-${t.id}`} aria-pressed={resolveTheme(themeId) === t} onClick={() => setThemeId(t.id)}>
+          <span className={t.glass ? 'swatch glassy' : 'swatch'} style={{ backgroundColor: t.bg, backgroundImage: t.scene?.replaceAll('vmax', 'px') }}>
+            <i style={{ background: t.card }}>{t.colors.map(c => <b key={c} style={{ background: c }} />)}</i>
+          </span>
+          {t.name}
+        </button>
+      ))}
     </div>
   )
 }
@@ -258,23 +254,49 @@ function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
-function History({ games, best, onClose }: { games: Finish[]; best: number | null; onClose: () => void }) {
+function History({ games, best, onChange, onClose }: { games: Finish[]; best: Finish | null; onChange: (games: Finish[]) => void; onClose: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const all = picked.length === games.length
+  const edit = editing && games.length > 0
+  const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id])
+  const remove = () => {
+    onChange(games.filter(g => !picked.includes(g.id)))
+    setPicked([])
+    setEditing(false)
+  }
   return (
-    <Sheet title="Past games" onClose={onClose}>
-      {best !== null && <p>Best without hints: <strong>{clock(best)}</strong></p>}
+    <Sheet title="Past games" onClose={onClose}
+      action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}>
+      {best && <p>Best without hints: <strong>{clock(best.ms)}</strong></p>}
       {games.length === 0 ? <p>Each game you finish will be listed here with its time.</p> : (
         <ol className="games">
-          {games.map(g => (
-            <li key={g.id}>
+          {edit && <li><button id="pick-all" className="pick" role="checkbox" aria-checked={all} onClick={() => setPicked(all ? [] : games.map(g => g.id))}><Box />Select all</button></li>}
+          {games.map(g => {
+            const row = <>
               <span>{day.format(g.at)}<small>{hour.format(g.at)}{g.hints > 0 && `, ${g.hints} hint${g.hints > 1 ? 's' : ''}`}</small></span>
-              <b>{clock(g.ms)}</b>
-            </li>
-          ))}
+              <b>{g === best && <Medal />}{clock(g.ms)}</b>
+            </>
+            return <li key={g.id}>{edit
+              ? <button className="pick" role="checkbox" aria-checked={picked.includes(g.id)} onClick={() => toggle(g.id)}><Box />{row}</button>
+              : row}</li>
+          })}
         </ol>
       )}
+      {edit && <button id="delete" className="main danger" disabled={picked.length === 0} onClick={remove}>{picked.length ? `Delete ${picked.length} game${picked.length > 1 ? 's' : ''}` : 'Delete'}</button>}
     </Sheet>
   )
 }
+
+const Box = () => <svg className="box" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" /><path d="m6.5 12.5 4 4 7-8.5" /></svg>
+
+const Medal = () => (
+  <svg className="medal" viewBox="0 0 24 24" role="img" aria-label="Best time">
+    <path d="M5 1h5l3.5 8h-5z" fill="#c2412f" /><path d="M19 1h-5l-3.5 8h5z" fill="#e2604b" />
+    <circle cx="12" cy="15.5" r="7" fill="#f2b632" stroke="#9a6a08" strokeWidth="1.4" />
+    <path d="m12 11.4 1.25 2.6 2.85.38-2.08 1.98.52 2.84L12 17.8l-2.54 1.4.52-2.84-2.08-1.98 2.85-.38z" fill="#9a6a08" />
+  </svg>
+)
 
 function Help({ theme, onClose }: { theme: Theme; onClose: () => void }) {
   // count, shape, colour, fill as base-3 digits
