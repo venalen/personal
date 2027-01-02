@@ -6,7 +6,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { DESCRIPTION, NAME } from './src/name.ts'
 
 // The score backup's address. Empty leaves backups out of the game.
-const API_URL = process.env.API_URL ?? ''
+const API_URL = process.env.API_URL ?? 'https://matching-game-production.up.railway.app'
 
 const bundle = entry => build({
   entryPoints: [entry], bundle: true, write: false, minify: true, format: 'iife', target: 'safari17',
