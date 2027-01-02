@@ -1,4 +1,4 @@
-:root{--ring:#2b1d0e;--bg:#ffc93c;--ink:#2b1d0e;--card:#fffdf7;--sheet:#fff6dc;--c0:#e8412c;--c1:#1f62d6;--c2:#33241a}
+:root{--ring:#2b1d0e;--bg:#ffc93c;--ink:#2b1d0e;--card:#fffdf7;--sheet:#fff6dc;--c0:#e8412c;--c1:#7b3fd1;--c2:#33241a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body,#root{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}

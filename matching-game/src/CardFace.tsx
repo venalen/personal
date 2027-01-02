@@ -6,20 +6,22 @@ import type { Theme } from './themes.ts'
 const PATHS = [
   'M30 4 55 40 30 76 5 40Z',
   'M30 5a23 23 0 0 1 23 23V52a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z',
-  'M18 6C38 0 56 14 50 32C47 42 44 48 52 60C60 74 50 78 42 74C22 80 4 66 10 48C13 38 16 32 8 20C0 6 10 2 18 6Z',
+  'M9 15C9 7 17 4 27 4C42 4 53 11 53 23C53 33 45 38 45 46C45 54 51 57 51 65C51 73 43 76 33 76C18 76 7 69 7 57C7 47 15 42 15 34C15 26 9 23 9 15Z',
 ]
+// Diagonal lines across the whole box; each shape clips them to itself.
+const HATCH = Array.from({ length: 11 }, (_, i) => `M${i * 14 - 74} 82l84-84`).join('')
 const SHAPES = ['diamond', 'oval', 'squiggle']
-const FILLS = ['solid', 'half-filled', 'hollow']
+const FILLS = ['solid', 'hatched', 'hollow']
 
 export function describe(card: Card, theme: Theme) {
   const t = traits(card)
   return `${t.count + 1} ${FILLS[t.fill]} ${theme.names[t.color]} ${SHAPES[t.shape]}${t.count ? 's' : ''}`
 }
 
-/** One clip shared by every half-filled symbol. */
+/** One clip per shape, shared by every hatched symbol. */
 export const SharedDefs = () => (
   <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
-    <clipPath id="lower-half"><rect x="0" y="41" width="60" height="40" /></clipPath>
+    {PATHS.map((d, i) => <clipPath key={i} id={`inside-${i}`}><path d={d} /></clipPath>)}
   </svg>
 )
 
@@ -30,7 +32,8 @@ export function Symbols({ card }: { card: Card }) {
     <span className="symbols" style={{ color: `var(--c${color})` }} aria-hidden="true">
       {Array.from({ length: count + 1 }, (_, i) => (
         <svg key={i} viewBox="0 0 60 80">
-          {fill < 2 && <path d={path} fill="currentColor" clipPath={fill === 1 ? 'url(#lower-half)' : undefined} />}
+          {fill === 0 && <path d={path} fill="currentColor" />}
+          {fill === 1 && <path d={HATCH} stroke="currentColor" strokeWidth="3.6" clipPath={`url(#inside-${shape})`} />}
           <path d={path} fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" />
         </svg>
       ))}
