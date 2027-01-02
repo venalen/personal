@@ -500,8 +500,8 @@ const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-di
 function BackupStatus({ backup, onBackup }: { backup: BackupState; onBackup: () => void }) {
   const when = backup.at !== null && `${dayShort.format(backup.at)}, ${hour.format(backup.at)}`
   if (!backup.on) return <>
-    {when && <p>Backups stopped because the passphrase changed.</p>}
-    <button id="backup" className="plain" onClick={onBackup}>Back up scores</button>
+    {when && <p>Automatic backup stopped because the passphrase changed.</p>}
+    <button id="backup" className="plain" onClick={onBackup}>Turn on automatic backup</button>
   </>
   const waiting = backup.pending && backup.failed
   return <p className="backed" role="status">{when
@@ -528,13 +528,13 @@ function SignIn({ onSignIn, onDone, onClose }: { onSignIn: (passphrase: string) 
     }
   }
   return (
-    <Sheet title="Back up scores" onClose={onClose}>
-      <p>Saves your finished games and Daily streak to your server, and brings back any that are missing here.</p>
+    <Sheet title="Automatic backup" onClose={onClose}>
+      <p>Every game you finish and your Daily streak will be saved to your server, and any missing here will come back. You only need to enter the passphrase once.</p>
       <form onSubmit={submit}>
         <label htmlFor="passphrase">Passphrase</label>
         <input id="passphrase" type="password" autoComplete="current-password" required value={passphrase} onChange={e => setPassphrase(e.target.value)} />
         {error && <p role="alert">{error}</p>}
-        <button id="sign-in" className="main" disabled={busy}>{busy ? 'Connecting…' : 'Back up'}</button>
+        <button id="sign-in" className="main" disabled={busy}>{busy ? 'Connecting…' : 'Turn on'}</button>
       </form>
     </Sheet>
   )

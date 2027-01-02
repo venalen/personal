@@ -32,4 +32,4 @@ Open the page in Safari, then Share > Add to Home Screen. Open it once from the 
 
 iOS reads the full-screen setting (`apple-mobile-web-app-status-bar-style`) only when the icon is added, so changing it means deleting the icon and adding it again, which also deletes that app's saves.
 
-Saves belong to the site's address and to the Home Screen app. Changing host, or deleting the icon, starts again with an empty history, unless scores were backed up: Past games > Back up scores brings them back.
+Saves belong to the site's address and to the Home Screen app. Changing host, or deleting the icon, starts again with an empty history, unless scores were backed up: Past games > Turn on automatic backup brings them back.
