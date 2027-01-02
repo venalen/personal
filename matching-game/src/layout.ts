@@ -4,12 +4,14 @@ export type Insets = { top: number; right: number; bottom: number; left: number 
 export type Screen = { w: number; h: number; insets: Insets }
 export type Box = { x: number; y: number; w: number; h: number }
 export type Layout = {
+  /** Wide screens get 4 columns with a rail each side, tall ones 3 with a bar on top. */
   mode: 'wide' | 'tall'
+  /** Where the buttons go: in the phone's clock column if it has one. */
+  buttons: 'left' | 'right' | 'bottom'
   cards: Box[]
   gap: number
-  /** Width of each side rail (wide) or height of each bar (tall), with insets. */
-  start: number
-  end: number
+  /** Space kept clear of cards on each side. */
+  edges: Insets
 }
 
 const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(x, hi))
@@ -20,17 +22,25 @@ export function layout({ w, h, insets }: Screen, count: number): Layout {
   const rows = Math.max(12 / cols, Math.ceil(count / cols))
   const gap = clamp(6, Math.min(w, h) * 0.018, 12)
   const pad = clamp(8, h * 0.025, 18)
-
-  // Controls sit in side rails when wide, in top and bottom bars when tall.
-  const rail = Math.max(insets.left, insets.right) + clamp(60, w * 0.105, 112)
-  const roomy = w >= 600
-  const start = wide ? rail : insets.top + (roomy ? 64 : 56)
-  const end = wide ? rail : insets.bottom + (roomy ? 76 : 64)
   const side = clamp(10, w * 0.03, 24)
-  const area = wide
-    ? { x: start, y: insets.top + pad, w: w - start - end, h: h - insets.top - insets.bottom - pad * 2 }
-    : { x: side, y: start, w: w - side * 2, h: h - start - end }
+  const roomy = w >= 600
 
+  // An iPhone Duo puts the clock in a column down one side. Buttons fit below it.
+  const column = Math.max(insets.left, insets.right) >= 60
+  const clockLeft = insets.left > insets.right
+  const buttons = wide || column ? (clockLeft ? 'left' : 'right') : 'bottom'
+  // Cards may pass the bottom inset, but stay above the home indicator line in it.
+  const foot = Math.max(pad, Math.min(insets.bottom, 16))
+
+  const rail = clamp(60, w * 0.105, 112)
+  const edges: Insets = wide
+    ? { left: Math.max(insets.left, rail), right: Math.max(insets.right, rail), top: insets.top + pad, bottom: foot }
+    : {
+      left: Math.max(insets.left, side), right: Math.max(insets.right, side), top: insets.top + (roomy ? 64 : 56),
+      bottom: buttons === 'bottom' ? insets.bottom + (roomy ? 76 : 64) : foot,
+    }
+
+  const area = { x: edges.left, y: edges.top, w: w - edges.left - edges.right, h: h - edges.top - edges.bottom }
   const maxW = (area.w - gap * (cols - 1)) / cols
   const ch = Math.min((area.h - gap * (rows - 1)) / rows, maxW * 1.2)
   const cw = Math.min(maxW, ch * 1.75)
@@ -39,5 +49,5 @@ export function layout({ w, h, insets }: Screen, count: number): Layout {
   const cards = Array.from({ length: count }, (_, i) => ({
     x: left + (i % cols) * (cw + gap), y: top + Math.floor(i / cols) * (ch + gap), w: cw, h: ch,
   }))
-  return { mode: wide ? 'wide' : 'tall', cards, gap, start, end }
+  return { mode: wide ? 'wide' : 'tall', buttons, cards, gap, edges }
 }

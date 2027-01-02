@@ -3,6 +3,6 @@
   <g stroke-width="6" stroke-linejoin="round">
     <g transform="translate(150 262) rotate(-14)"><rect x="-62" y="-90" width="124" height="180" rx="20" fill="#fffdf7"/><path transform="translate(-36 -54) scale(1.2)" d="M30 4 55 45 30 86 5 45Z" fill="#e8412c" stroke="#e8412c"/></g>
     <g transform="translate(362 262) rotate(14)"><rect x="-62" y="-90" width="124" height="180" rx="20" fill="#fffdf7"/><path transform="translate(-36 -54) scale(1.2)" d="M7 18C7 7.9 16 4.5 27 4.5C43 4.5 54 13.5 54 28.1C54 40.5 42 43.9 42 54C42 61.9 53 64.1 53 72C53 82.1 44 85.5 33 85.5C17 85.5 6 76.5 6 61.9C6 49.5 18 46.1 18 36C18 28.1 7 25.9 7 18Z" fill="none" stroke="#33241a"/></g>
-    <g transform="translate(256 244)"><rect x="-68" y="-98" width="136" height="196" rx="22" fill="#fffdf7" stroke="#ffc93c" stroke-width="12" paint-order="stroke"/><path transform="translate(-39 -58) scale(1.3)" d="M30 5a23 23 0 0 1 23 23V62a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z" fill="#7b3fd1" stroke="#7b3fd1"/></g>
+    <g transform="translate(256 244)"><rect x="-68" y="-98" width="136" height="196" rx="22" fill="#fffdf7" stroke="#ffc93c" stroke-width="12" paint-order="stroke"/><path transform="translate(-39 -58) scale(1.3)" d="M30 5a23 23 0 0 1 23 23V62a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z" fill="#8163b0" stroke="#8163b0"/></g>
   </g>
 </svg>

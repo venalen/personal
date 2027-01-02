@@ -1,6 +1,9 @@
-:root{--ring:#2b1d0e;--bg:#ffc93c;--ink:#2b1d0e;--card:#fffdf7;--sheet:#fff6dc;--c0:#e8412c;--c1:#7b3fd1;--c2:#33241a}
+:root{--ring:#2b1d0e;--bg:#ffc93c;--ink:#2b1d0e;--card:#fffdf7;--sheet:#fff6dc;--c0:#e8412c;--c1:#8163b0;--c2:#33241a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body,#root{height:100%}
+/* iOS can bring a Home Screen app back in a shortened page. A document this tall
+   prompts it to give the full height back. */
+html{min-height:100lvh}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 h2,h3,p,dl,dd{margin:0}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
@@ -8,7 +11,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 svg{display:block}
 .loading{padding:40vh 16px;text-align:center}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#inset-probe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#inset-probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .app{position:fixed;inset:0;overflow:hidden}
 
 .card{position:absolute;left:0;top:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),width .32s,height .32s}
@@ -39,22 +42,29 @@ nav button:active{background:color-mix(in srgb,var(--ink) 14%,transparent)}
 nav button:disabled{opacity:.45}
 nav svg,.round svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
-.wide .info{left:env(safe-area-inset-left);width:calc(var(--start) - env(safe-area-inset-left));top:0;bottom:0;padding:max(14px,env(safe-area-inset-top)) 2px max(14px,env(safe-area-inset-bottom));flex-direction:column;justify-content:space-between;text-align:center}
+/* --l --r --t --b are the space the cards leave; --in-* are the safe areas. */
+.wide .info{top:0;bottom:0;padding:max(14px,var(--in-t)) 2px max(14px,var(--in-b));flex-direction:column;justify-content:space-between;text-align:center}
+.wide .info,.at-left nav{left:0;width:var(--l)}
+.wide.at-left .info,.at-right nav{left:auto;right:0;width:var(--r)}
 .wide .info dl,.wide .last{flex-direction:column}
 .wide .info dl{gap:clamp(6px,2.5vh,18px)}
-/* The top right corner belongs to the system clock, so buttons sit low. */
-.wide nav{right:env(safe-area-inset-right);width:calc(var(--end) - env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));flex-direction:column;gap:clamp(4px,2vh,16px)}
-.tall .info{top:0;left:0;right:0;height:var(--start);padding:env(safe-area-inset-top) 16px 0;justify-content:space-between}
+/* The top of a side column belongs to the system clock, so buttons sit low. */
+.at-left nav,.at-right nav{bottom:max(10px,var(--in-b));flex-direction:column;gap:clamp(4px,2vh,16px)}
+.tall .info{top:0;left:var(--l);right:var(--r);height:var(--t);padding:var(--in-t) 2px 0;justify-content:space-between}
 .tall .info dl{gap:20px}
-.tall nav{bottom:0;left:0;right:0;height:var(--end);padding-bottom:env(safe-area-inset-bottom);justify-content:center;gap:clamp(24px,10vw,72px)}
+.at-bottom nav{bottom:0;left:0;right:0;height:var(--b);padding-bottom:var(--in-b);justify-content:center;gap:clamp(24px,10vw,72px)}
 @media(max-width:620px){dd{font-size:20px}.wide .info dd{font-size:18px}}
 
-.note{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,12px);width:max-content;max-width:min(88%,460px);padding:9px 16px;border-radius:18px;background:var(--ink);color:var(--bg);text-align:center;font-weight:600;font-size:15px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
+.note{position:absolute;left:calc((100% + var(--l) - var(--r))/2);bottom:max(14px,var(--in-b));transform:translate(-50%,12px);width:max-content;max-width:min(88%,460px);padding:9px 16px;border-radius:18px;background:var(--ink);color:var(--bg);text-align:center;font-weight:600;font-size:15px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
 .note.on{opacity:1;transform:translate(-50%,0)}
-.tall .note{bottom:calc(var(--end) + 6px)}
+.at-bottom .note{bottom:calc(var(--b) + 6px)}
 
-.scrim{position:absolute;inset:0;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:color-mix(in srgb,#000 45%,transparent)}
-.sheet{width:min(100%,420px);max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 20px;border-radius:26px;background:var(--sheet);display:grid;gap:14px;animation:deal .2s}
+.scrim{position:absolute;inset:0;display:grid;place-items:center;padding:max(12px,var(--in-t)) max(12px,var(--in-r)) max(12px,var(--in-b)) max(12px,var(--in-l))}
+/* Fade the page instead of laying grey over it: iOS copies a full-screen layer's
+   colour into its own status strip, and can leave it there. */
+main,.start{transition:opacity .15s}
+[inert]{opacity:.3}
+.sheet{width:min(100%,420px);max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 20px;border-radius:26px;background:var(--sheet);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 18%,transparent),0 12px 40px color-mix(in srgb,#000 35%,transparent);display:grid;gap:14px;animation:deal .2s}
 .sheet:focus{outline:0}
 .sheet header{display:flex;justify-content:space-between;align-items:center}
 h2{font-size:28px;line-height:1.1}h3{font-size:16px}
@@ -78,6 +88,18 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .games li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 .games small{display:block;font-size:13px}
 .games b{font-size:22px;font-variant-numeric:tabular-nums}
+.start{position:absolute;inset:0;display:grid;place-content:center;grid-template-columns:min(300px,100%);justify-items:center;gap:10px;padding:max(12px,var(--in-t)) max(12px,var(--in-r)) max(12px,var(--in-b)) max(12px,var(--in-l))}
+.start h1{margin:0 0 6px;font-size:38px;line-height:1.1}
+.start .fan{display:flex;margin-bottom:4px}
+.start .fan>span{--size:26px;display:grid;place-items:center;width:62px;height:84px;margin:0 -4px;border-radius:12px;background:var(--card);box-shadow:0 0 0 3px var(--bg),0 5px 10px color-mix(in srgb,#000 22%,transparent)}
+.start .fan>span:first-child{transform:rotate(-9deg) translateY(4px)}
+.start .fan>span:last-child{transform:rotate(9deg) translateY(4px)}
+.start .fan>span:nth-child(2){z-index:1}
+.start>button,.start>.confirm,.start>.more{width:100%}
+.start .main small{display:block;font-size:13px;font-weight:500;line-height:1.2}
+.start .main{min-height:54px}
+.start .more{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px}
+.start .more button{min-height:48px;padding:0 4px;border-radius:16px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px}.confirm p{grid-column:1/-1}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .row>span{--size:20px;height:58px;border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
