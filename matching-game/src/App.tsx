@@ -479,7 +479,7 @@ function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart
   showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; goHome: () => void; act: (a: Action) => void; onOpen: (p: Panel) => void; onClose: () => void
 }) {
   return (
-    <Sheet title={NAME} onClose={onClose}>
+    <Sheet title={NAME} tall onClose={onClose}>
       {game.mode !== 'daily' && <NewGame game={game} restart={restart} main />}
       <div className="pair three">
         <button id="home" className="plain" onClick={goHome}>Home</button>
@@ -529,7 +529,7 @@ function SignIn({ onSignIn, onDone, onClose }: { onSignIn: (passphrase: string) 
     }
   }
   return (
-    <Sheet title="Automatic backup" onClose={onClose}>
+    <Sheet title="Automatic backup" keep={passphrase !== ''} onClose={onClose}>
       <p>Every game you finish and your Daily streak will be saved to your server, and any missing here will come back. You only need to enter the passphrase once.</p>
       <form onSubmit={submit}>
         <label htmlFor="passphrase">Passphrase</label>
@@ -556,7 +556,7 @@ function History({ games: every, start, backup, onBackup, onDelete, onClose }: {
     setEditing(false)
   }
   return (
-    <Sheet title="Past games" cap={edit ? 'editing' : 'games'} onClose={onClose}
+    <Sheet title="Past games" tall cap={edit ? 'editing' : 'games'} onClose={onClose}
       action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}
       top={<div className="tabs" role="group" aria-label="Mode">
         {MODES.map(m => <button key={m} id={`past-${m}`} aria-pressed={m === mode} onClick={() => { setMode(m); setEditing(false); setPicked([]) }}>{NAMES[m]}</button>)}
