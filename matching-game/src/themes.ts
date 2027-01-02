@@ -19,6 +19,12 @@ export type Theme = {
   names: [string, string, string]
 }
 
+/** The two players' colours: blue and orange, unlike any symbol, light on dark themes. */
+export const PLAYERS = ['Blue', 'Orange'] as const
+export const playerColors = (t: Theme) => t.dark
+  ? { p0: '#7fc4ff', p1: '#ffb45e', on: '#14202b' }
+  : { p0: '#1f5fa8', p1: t.id === 'marigold' ? '#a84a00' : '#c4600c', on: '#ffffff' }
+
 const RGP: [string, string, string] = ['red', 'green', 'purple']
 const blob = (at: string, size: string, color: string) => `radial-gradient(${size} at ${at},${color} 0 52%,transparent 74%)`
 
