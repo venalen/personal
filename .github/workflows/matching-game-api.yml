@@ -1,0 +1,36 @@
+# Tests the matching game's score backup. Railway deploys it from master.
+name: Matching game API
+
+on:
+  push:
+    branches: [master]
+    paths: ['matching-game-api/**', '.github/workflows/matching-game-api.yml']
+  pull_request:
+    paths: ['matching-game-api/**', '.github/workflows/matching-game-api.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: matching-game-api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Start the Docker image and sync once
+        run: |
+          docker build -t api .
+          docker run -d --name api -p 3000:3000 -e DATA_DIR=/tmp -e APP_PASSPHRASE=only-for-this-check-run api
+          curl -sSf --retry 10 --retry-delay 1 --retry-all-errors localhost:3000/health || { docker logs api; exit 1; }
+          token=$(curl -sSf localhost:3000/session -d '{"passphrase":"only-for-this-check-run"}' | jq -r .token)
+          curl -sSf localhost:3000/sync -H "Authorization: Bearer $token" -d '{"games":[{"id":"a","at":1}],"deleted":[],"streak":{"count":0,"last":""}}' | jq -e '.games[0].id == "a"'
+          docker stop api
+          test "$(docker inspect -f '{{.State.ExitCode}}' api)" = 0
