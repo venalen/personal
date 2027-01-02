@@ -246,3 +246,9 @@ header h2{margin-right:auto}
 .start{--x:12px;--y:max(12px,var(--in-t),var(--in-b));padding:var(--y) var(--x)}
 @media(orientation:landscape){.start{--x:max(12px,var(--in-l),var(--in-r))}}
 @media(orientation:landscape) and (max-height:400px){.start{gap:8px}.start h1{font-size:28px;margin:0}.modes button{padding-top:12px;gap:6px}.modes .symbols{--size:22px}.start .more button{min-height:44px}}
+
+.backed{font-size:14px;text-align:center}
+form{display:grid;gap:8px}form label{font-weight:600}form .main{margin-top:6px}form .main:disabled{opacity:.6}
+/* 16px or more, or iOS zooms in on it. */
+input{font:inherit;color:inherit;min-height:48px;width:100%;padding:0 14px;border:0;border-radius:14px;background:color-mix(in srgb,var(--ink) 8%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 45%,transparent);-webkit-user-select:text;user-select:text}
+input:focus{outline:0;box-shadow:inset 0 0 0 3px var(--ink)}

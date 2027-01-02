@@ -3,12 +3,14 @@ import { atStake, CALL_MS, callLeft, type Choices, clashes, DAILY_MATCHES, MODES
 import { dailyGame, dateOf, dayOf, extend, streakOn } from './daily.ts'
 import { layout, type Insets } from './layout.ts'
 import { store, type Save } from './save.ts'
+import { BackupError } from './backup.ts'
 import { bestOf, merge, modeOf, type Finish } from './history.ts'
 import { playerColors, PLAYERS, resolveTheme, THEMES, type Theme } from './themes.ts'
 import { describe, SharedDefs, Symbols } from './CardFace.tsx'
 import { NAME } from './name.ts'
 import { Sheet } from './Sheet.tsx'
 import { useScreen } from './useScreen.ts'
+import { useBackup, type BackupState } from './useBackup.ts'
 
 const WORDS = { count: 'number', shape: 'shape', color: 'colour', fill: 'fill' }
 const clock = (ms: number) => {
@@ -39,7 +41,7 @@ function useToday() {
   return today
 }
 
-type Panel = 'setup' | 'menu' | 'pause' | 'help' | 'history' | 'colours' | 'done' | null
+type Panel = 'setup' | 'menu' | 'pause' | 'help' | 'history' | 'backup' | 'colours' | 'done' | null
 
 export function App({ saved }: { saved: Save }) {
   const [mode, setMode] = useState<Mode>('classic')
@@ -55,6 +57,7 @@ export function App({ saved }: { saved: Save }) {
   const [themeId, setThemeId] = useState(saved.theme)
   const [showTime, setShowTime] = useState(saved.showTime)
   const [history, setHistory] = useState(saved.history)
+  const backup = useBackup({ history, streak, setHistory, setStreak })
   const [panel, setPanel] = useState<Panel>(null)
   const [home, setHome] = useState(true)
   const best = bestOf(history, mode)
@@ -247,7 +250,9 @@ export function App({ saved }: { saved: Save }) {
       )}
       {panel === 'help' && <Help theme={theme} onClose={() => setPanel(null)} />}
       {panel === 'colours' && <Sheet title="Colours" onClose={() => setPanel(null)}><Themes {...{ themeId, setThemeId }} /></Sheet>}
-      {panel === 'history' && <History games={history} start={home ? 'classic' : mode} onChange={setHistory} onClose={() => setPanel(null)} />}
+      {panel === 'history' && <History games={history} start={home ? 'classic' : mode} backup={backup} onBackup={() => setPanel('backup')} onClose={() => setPanel(null)}
+        onDelete={ids => { backup.forget(ids); setHistory(h => h.filter(g => !ids.includes(g.id))) }} />}
+      {panel === 'backup' && <SignIn onSignIn={backup.signIn} onDone={() => setPanel('history')} onClose={() => setPanel(null)} />}
       {panel === 'done' && two && (
         <Sheet title={winner(two) === null ? 'It’s a tie' : `${PLAYERS[winner(two)!]} wins`} hold onClose={() => setPanel(null)}>
           <Scores scores={[scoreOf(two, 0), scoreOf(two, 1)]} />
@@ -491,7 +496,51 @@ const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short
 const dayShort = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
-function History({ games: every, start, onChange, onClose }: { games: Finish[]; start: Mode; onChange: (games: Finish[]) => void; onClose: () => void }) {
+/** When the scores were last backed up, or the button to start. */
+function BackupStatus({ backup, onBackup }: { backup: BackupState; onBackup: () => void }) {
+  const when = backup.at !== null && `${dayShort.format(backup.at)}, ${hour.format(backup.at)}`
+  if (!backup.on) return <>
+    {when && <p>Backups stopped because the passphrase changed.</p>}
+    <button id="backup" className="plain" onClick={onBackup}>Back up scores</button>
+  </>
+  const waiting = backup.pending && backup.failed
+  return <p className="backed" role="status">{when
+    ? waiting ? `Last backed up ${when}. Will try again.` : `Backed up ${when}`
+    : waiting ? 'Not backed up yet. Will try again.' : 'Backing up…'}</p>
+}
+
+function SignIn({ onSignIn, onDone, onClose }: { onSignIn: (passphrase: string) => Promise<void>; onDone: () => void; onClose: () => void }) {
+  const [passphrase, setPassphrase] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const shown = useRef(true)
+  useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await onSignIn(passphrase.trim())
+      if (shown.current) onDone()
+    } catch (err) {
+      setError(err instanceof BackupError ? err.message : 'Couldn’t reach the backup server. Check your connection.')
+      setBusy(false)
+    }
+  }
+  return (
+    <Sheet title="Back up scores" onClose={onClose}>
+      <p>Saves your finished games and Daily streak to your server, and brings back any that are missing here.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="passphrase">Passphrase</label>
+        <input id="passphrase" type="password" autoComplete="current-password" required value={passphrase} onChange={e => setPassphrase(e.target.value)} />
+        {error && <p role="alert">{error}</p>}
+        <button id="sign-in" className="main" disabled={busy}>{busy ? 'Connecting…' : 'Back up'}</button>
+      </form>
+    </Sheet>
+  )
+}
+
+function History({ games: every, start, backup, onBackup, onDelete, onClose }: { games: Finish[]; start: Mode; backup: BackupState; onBackup: () => void; onDelete: (ids: string[]) => void; onClose: () => void }) {
   const [mode, setMode] = useState(start)
   const games = every.filter(g => modeOf(g) === mode)
   const best = bestOf(every, mode)
@@ -501,7 +550,7 @@ function History({ games: every, start, onChange, onClose }: { games: Finish[]; 
   const edit = editing && games.length > 0
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id])
   const remove = () => {
-    onChange(every.filter(g => !picked.includes(g.id)))
+    onDelete(picked)
     setPicked([])
     setEditing(false)
   }
@@ -527,6 +576,7 @@ function History({ games: every, start, onChange, onClose }: { games: Finish[]; 
         </ol>
       )}
       {edit && <button id="delete" className="main danger" disabled={picked.length === 0} onClick={remove}>{picked.length ? `Delete ${picked.length} game${picked.length > 1 ? 's' : ''}` : 'Delete'}</button>}
+      {!edit && API_URL && <BackupStatus {...{ backup, onBackup }} />}
     </Sheet>
   )
 }

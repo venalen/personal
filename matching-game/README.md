@@ -16,6 +16,7 @@ Needs Node 22.18 or later, which runs the TypeScript files directly.
 - `src/layout.ts`: where the cards and buttons go on a given screen.
 - `src/useScreen.ts`: the page's size and safe areas, including the iPhone Duo's clock column.
 - `src/save.ts`, `src/history.ts`: each mode's current game, settings and finished games, in this browser's `localStorage`.
+- `src/backup.ts`, `src/useBackup.ts`: the second copy of finished games and the streak, kept by [matching-game-api](../matching-game-api/). Its address is in `build.mjs`. To try it locally, run `npm run dev` there, and `API_URL=http://127.0.0.1:3000 npm start` here.
 - `src/sw.js`: the service worker that keeps the game on the phone. `build.mjs` fills in its file list and version.
 - `src/App.tsx`: the board, menu and dialogs.
 - `src/themes.ts`: colour themes.
@@ -31,4 +32,4 @@ Open the page in Safari, then Share > Add to Home Screen. Open it once from the 
 
 iOS reads the full-screen setting (`apple-mobile-web-app-status-bar-style`) only when the icon is added, so changing it means deleting the icon and adding it again, which also deletes that app's saves.
 
-Saves belong to the site's address and to the Home Screen app. Changing host, or deleting the icon, starts again with an empty history.
+Saves belong to the site's address and to the Home Screen app. Changing host, or deleting the icon, starts again with an empty history, unless scores were backed up: Past games > Back up scores brings them back.

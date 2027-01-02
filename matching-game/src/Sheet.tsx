@@ -17,7 +17,7 @@ export function Sheet({ title, small, hold, action, onClose, children }: { title
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
     if (e.key !== 'Tab') return
-    const stops = [...panel.current!.querySelectorAll<HTMLElement>('button:not(:disabled)')]
+    const stops = [...panel.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input')]
     const edge = e.shiftKey ? stops[0] : stops.at(-1)
     if (document.activeElement === edge || document.activeElement === panel.current && e.shiftKey) {
       e.preventDefault()
