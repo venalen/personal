@@ -73,14 +73,16 @@ export const PENALTY = { miss: 3000, hint: 5000 }
 export type Player = 0 | 1
 /** After calling, a player has this long to pick three cards. */
 export const CALL_MS = 5000
-/** Points lost for a wrong pick or for running out of time. With 0, only the turn is lost. */
-export const WRONG_CALL = 1
 /** What a two player game adds. Scores are worked out from it. */
 export type Duel = {
   /** Who found each match in `found`. */
   by: Player[]
-  /** Wrong calls by each player. */
+  /** Wrong picks by each player, counting the times they ran out of time. */
   wrong: [number, number]
+  /** Whether each of those costs a point. The players can change it during a game. */
+  penalty: boolean
+  /** Points each has lost so far. Kept apart from `wrong`, since a score never goes below 0. */
+  lost: [number, number]
   /** Whose turn it is to pick. Nobody can pick until someone calls. */
   caller: Player | null
   /** The game's play time when they called, so a pause stops their countdown too. */
@@ -117,6 +119,8 @@ export type Action =
   | { type: 'expire' }
   /** Ends a call at no cost, for a game put away in the middle of one. */
   | { type: 'release' }
+  /** From now on. Points already lost stay lost. */
+  | { type: 'penalty'; on: boolean }
   | { type: 'new'; game: Game }
 
 export const BOARD_SIZE = 12
@@ -127,7 +131,7 @@ export function newGame(deck: Card[] = shuffle(), mode: Mode = 'classic'): Game 
     deck: deck.slice(BOARD_SIZE), board: deck.slice(0, BOARD_SIZE),
     selected: [], verdict: null, found: [], misses: 0, hints: 0, hinted: [],
     extraDeals: 0, done: false,
-    ...(mode === 'two' && { two: { by: [], wrong: [0, 0], caller: null, since: 0 } satisfies Duel }),
+    ...(mode === 'two' && { two: { by: [], wrong: [0, 0], penalty: false, lost: [0, 0], caller: null, since: 0 } satisfies Duel }),
   })
 }
 
@@ -176,8 +180,11 @@ const same = (a: readonly Card[], b: readonly Card[]) => a.every(c => b.includes
 export const timeLeft = (game: Game, ms: number) =>
   Math.max(0, SPRINT_MS - ms - game.misses * PENALTY.miss - game.hints * PENALTY.hint)
 
-export const scoreOf = ({ by, wrong }: Duel, player: Player) =>
-  by.filter(p => p === player).length - wrong[player] * WRONG_CALL
+export const scoreOf = ({ by, lost }: Duel, player: Player) =>
+  by.filter(p => p === player).length - lost[player]
+
+/** Whether a wrong pick now would cost the caller a point. */
+export const atStake = (two: Duel) => two.penalty && two.caller !== null && scoreOf(two, two.caller) > 0
 
 /** What is left of the caller's time to pick. */
 export const callLeft = (two: Duel, ms: number) =>
@@ -186,8 +193,10 @@ export const callLeft = (two: Duel, ms: number) =>
 /** Counts a wrong call against whoever made it. */
 function blame(two: Duel): Duel {
   const wrong: Duel['wrong'] = [...two.wrong]
+  const lost: Duel['lost'] = [...two.lost]
   wrong[two.caller!]++
-  return { ...two, wrong }
+  if (atStake(two)) lost[two.caller!]++
+  return { ...two, wrong, lost }
 }
 
 export function play(game: Game, action: Action): Game {
@@ -212,6 +221,8 @@ export function play(game: Game, action: Action): Game {
     case 'release':
       if (!game.two || game.verdict || game.two.caller === null) return game
       return { ...game, selected: [], two: { ...game.two, caller: null } }
+    case 'penalty':
+      return game.two ? { ...game, two: { ...game.two, penalty: action.on } } : game
     case 'pick': {
       if (game.two && (game.two.caller === null || game.verdict)) return game
       // A quick tap during the verdict counts toward the next pick.
@@ -236,7 +247,8 @@ export function play(game: Game, action: Action): Game {
 
 function isDuel({ two: d, found, selected, verdict }: Game) {
   return !!d && d.by.length === found.length && d.by.every(p => p === 0 || p === 1)
-    && d.wrong.length === 2 && d.wrong.every(n => Number.isInteger(n) && n >= 0) && Number.isFinite(d.since)
+    && [d.wrong, d.lost].every(a => a.length === 2 && a.every(n => Number.isInteger(n) && n >= 0))
+    && typeof d.penalty === 'boolean' && Number.isFinite(d.since)
     && (d.caller === 0 || d.caller === 1 || d.caller === null && !selected.length && !verdict)
 }
 

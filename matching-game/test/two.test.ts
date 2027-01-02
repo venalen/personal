@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allMatches, CALL_MS, callLeft, isGame, isMatch, newGame, play, scoreOf, shuffle, WRONG_CALL, type Game, type Player, type Triple } from '../src/game.ts'
+import { allMatches, CALL_MS, callLeft, isGame, isMatch, newGame, play, scoreOf, shuffle, type Game, type Player, type Triple } from '../src/game.ts'
 import { format, parse } from '../src/save.ts'
 import { bestOf, isFinish } from '../src/history.ts'
 
@@ -30,17 +30,35 @@ test('a match scores for the caller and frees the next call', () => {
   const after = settle(won)
   assert.deepEqual([scores(after), after.two!.caller, after.found.length], [[0, 1], null, 1])
 })
-test('a wrong pick costs the caller once, and extra touches after it do nothing', () => {
-  const g = deal()
+const fine = (g: Game, on = true) => play(g, { type: 'penalty', on })
+const win = (g: Game, player: Player) => settle(pick(call(g, player), good(g)))
+
+test('a wrong pick only ends the turn, unless the players chose a penalty', () => {
+  const g = win(win(deal(), 0), 1)
   const miss = pick(call(g, 0), bad(g))
-  assert.equal(pick(miss, [g.board[5]!]), miss)
+  assert.equal(pick(miss, [g.board[5]!]), miss, 'extra touches do nothing')
   assert.equal(play(miss, { type: 'expire' }), miss)
-  assert.deepEqual([scores(settle(miss)), settle(miss).two!.caller, settle(miss).selected], [[-WRONG_CALL, 0], null, []])
+  assert.deepEqual([scores(settle(miss)), settle(miss).two!.caller, settle(miss).selected, settle(miss).two!.wrong], [[1, 1], null, [], [1, 0]])
+  assert.deepEqual(scores(settle(pick(call(fine(g), 0), bad(g)))), [0, 1])
 })
-test('running out of time costs the same, but not after a third card', () => {
-  const g = deal()
+test('a score never goes below 0, and the next match still counts in full', () => {
+  let g = fine(deal())
+  for (let i = 0; i < 3; i++) g = settle(pick(call(g, 0), bad(g)))
+  assert.deepEqual([scores(g), g.two!.wrong], [[0, 0], [3, 0]])
+  assert.deepEqual(scores(win(g, 0)), [1, 0])
+})
+test('changing the penalty during a game keeps the scores so far', () => {
+  let g = fine(win(win(deal(), 0), 0))
+  g = settle(pick(call(g, 0), bad(g)))
+  assert.deepEqual([scores(g), scores(fine(g, false))], [[1, 0], [1, 0]])
+  const off = fine(g, false)
+  assert.deepEqual(scores(fine(settle(pick(call(off, 0), bad(off))))), [1, 0])
+})
+test('running out of time counts as a wrong pick, but not after a third card', () => {
+  const g = fine(win(deal(), 1))
   const late = play(pick(call(g, 1), good(g).slice(0, 2)), { type: 'expire' })
-  assert.deepEqual([scores(late), late.two!.caller, late.selected], [[0, -WRONG_CALL], null, []])
+  assert.deepEqual([scores(late), late.two!.caller, late.selected], [[0, 0], null, []])
+  assert.deepEqual(scores(play(call(fine(g, false), 1), { type: 'expire' })), [0, 1])
   const inTime = pick(call(g, 1), good(g))
   assert.equal(play(inTime, { type: 'expire' }), inTime)
   assert.equal(callLeft(call(g, 0, 2000).two!, 2000 + CALL_MS - 1), 1)
