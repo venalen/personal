@@ -2,10 +2,9 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /** A panel over the board. Its title stays put and the rest scrolls if it doesn't fit.
     A small one has only its title and its own button.
-    `tall` is for a panel that can be level with a closed Duo's clock: its title row stops short of it.
     `cap` keeps a long one short. `top` and `foot` stay put with the title, above and below what scrolls.
     `hold` ignores taps for a moment, for a panel that appears during fast play. */
-export function Sheet({ title, small, tall, cap, hold, action, top, foot, onClose, children }: { title: string; small?: boolean; tall?: boolean; cap?: 'games' | 'text'; hold?: boolean; action?: ReactNode; top?: ReactNode; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, small, cap, hold, action, top, foot, onClose, children }: { title: string; small?: boolean; cap?: 'games' | 'editing' | 'text'; hold?: boolean; action?: ReactNode; top?: ReactNode; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [scrolls, setScrolls] = useState(false)
@@ -36,7 +35,7 @@ export function Sheet({ title, small, tall, cap, hold, action, top, foot, onClos
     }
   }
   return (
-    <div className={`scrim ${small ? 'small' : ''} ${tall ? 'tall-sheet' : ''}`} style={held ? { pointerEvents: 'none' } : undefined} onClick={e => !small && e.target === e.currentTarget && onClose()}>
+    <div className={small ? 'scrim small' : 'scrim'} style={held ? { pointerEvents: 'none' } : undefined} onClick={e => !small && e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
         <header>
           <h2>{title}</h2>

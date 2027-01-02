@@ -196,6 +196,7 @@ export function App({ saved }: { saved: Save }) {
     setNote('')
     act({ type: 'pick', card })
   }
+  const allHinted = game.hinted.length === 3
   const stats: [string, string | number][] = [['Found', mode === 'daily' ? `${game.found.length}/${DAILY_MATCHES}` : game.found.length]]
   if (mode === 'classic') stats.push(['In deck', game.deck.length])
   // A countdown has to be seen, whatever the setting.
@@ -220,7 +221,7 @@ export function App({ saved }: { saved: Save }) {
             const box = place.cards[i]!
             const picked = game.selected.includes(card)
             return (
-              <CardButton key={card} card={card} label={describe(card, theme)} box={box} order={i}
+              <CardButton key={card} card={card} label={describe(card, theme) + (game.hinted.includes(card) ? ', hinted' : '')} box={box} order={i}
                 state={picked ? game.verdict ?? 'picked' : game.hinted.includes(card) ? 'hinted' : ''}
                 shared={!!two} onPick={() => pick(card)} />
             )
@@ -229,7 +230,7 @@ export function App({ saved }: { saved: Save }) {
         <nav aria-label="Game">
           <button id="pause" disabled={game.done} onClick={() => setPanel('pause')}><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" /></svg>Pause</button>
           <button id="menu" onClick={() => setPanel('menu')}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>
-          {!two && <button id="hint" disabled={game.done || game.hinted.length === 3 || mode === 'sprint' && left <= PENALTY.hint} onClick={() => act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint</button>}
+          {!two && <button id="hint" disabled={game.done || !allHinted && mode === 'sprint' && left <= PENALTY.hint} onClick={() => allHinted ? tell('The three outlined cards are a match') : act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint{game.hinted.length > 0 && ` ${game.hinted.length}/3`}</button>}
         </nav>
       </main>}
       <p className={note && (noteTo !== 1 || two?.beside) ? 'note on' : 'note'} role="status">{note}</p>
@@ -478,7 +479,7 @@ function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart
   showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; goHome: () => void; act: (a: Action) => void; onOpen: (p: Panel) => void; onClose: () => void
 }) {
   return (
-    <Sheet title={NAME} tall onClose={onClose}>
+    <Sheet title={NAME} onClose={onClose}>
       {game.mode !== 'daily' && <NewGame game={game} restart={restart} main />}
       <div className="pair three">
         <button id="home" className="plain" onClick={goHome}>Home</button>
@@ -555,13 +556,13 @@ function History({ games: every, start, backup, onBackup, onDelete, onClose }: {
     setEditing(false)
   }
   return (
-    <Sheet title="Past games" tall cap="games" onClose={onClose}
+    <Sheet title="Past games" cap={edit ? 'editing' : 'games'} onClose={onClose}
       action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}
       top={<div className="tabs" role="group" aria-label="Mode">
         {MODES.map(m => <button key={m} id={`past-${m}`} aria-pressed={m === mode} onClick={() => { setMode(m); setEditing(false); setPicked([]) }}>{NAMES[m]}</button>)}
       </div>}
       foot={edit && <button id="delete" className="main danger" disabled={picked.length === 0} onClick={remove}>{picked.length ? `Delete ${picked.length} game${picked.length > 1 ? 's' : ''}` : 'Delete'}</button>}>
-      {best && <p>{mode === 'sprint' ? 'Best sprint' : 'Best without hints'}: <strong>{result(best)}</strong></p>}
+      {best && !edit && <p>{mode === 'sprint' ? 'Best sprint' : 'Best without hints'}: <strong>{result(best)}</strong></p>}
       {games.length === 0 ? <p>Each {mode === 'classic' ? 'game' : mode === 'two' ? 'two player game' : mode} you finish will be listed here with its {mode === 'sprint' ? 'matches' : mode === 'two' ? 'scores' : 'time'}.</p> : (
         <ol className="games">
           {edit && <li><button id="pick-all" className="pick" role="checkbox" aria-checked={all} onClick={() => setPicked(all ? [] : games.map(g => g.id))}><Box />Select all</button></li>}
