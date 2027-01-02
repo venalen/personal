@@ -16,8 +16,9 @@ export type Layout = {
 
 const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(x, hi))
 
-/** `spare` is extra room between the progress area and the cards. */
-export function layout({ w, h, insets }: Screen, count: number, spare = 0): Layout {
+/** With two players, a tall screen gets a bar at each end, or one they share at the
+    bottom when they sit side by side. A wide one already has room in its side rails. `spare` is extra room between the progress area and the cards. */
+export function layout({ w, h, insets }: Screen, count: number, spare = 0, two: false | 'across' | 'beside' = false): Layout {
   const wide = w > h
   const cols = wide ? 4 : 3
   const rows = Math.max(12 / cols, Math.ceil(count / cols))
@@ -40,6 +41,12 @@ export function layout({ w, h, insets }: Screen, count: number, spare = 0): Layo
       left: Math.max(insets.left, side), right: Math.max(insets.right, side), top: insets.top + (roomy ? 64 : 56) + spare,
       bottom: buttons === 'bottom' ? insets.bottom + (roomy ? 76 : 64) : foot,
     }
+
+  if (two && !wide) {
+    const bar = clamp(66, h * 0.125, 112)
+    if (two === 'across') edges.top = insets.top + bar
+    edges.bottom = insets.bottom + bar
+  }
 
   // The progress column is on the side without the buttons.
   if (wide) edges[clockLeft ? 'right' : 'left'] += spare

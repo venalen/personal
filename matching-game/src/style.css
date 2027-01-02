@@ -92,7 +92,7 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .games li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 .games small{display:block;font-size:13px}
 .games b{font-size:22px;font-variant-numeric:tabular-nums}
-.start{position:absolute;inset:0;display:grid;place-content:center;grid-template-columns:min(320px,100%);justify-items:center;gap:10px;padding:max(12px,var(--in-t)) max(12px,var(--in-r)) max(12px,var(--in-b)) max(12px,var(--in-l))}
+.start{position:absolute;inset:0;display:grid;place-content:center;grid-template-columns:min(320px,100%);justify-items:center;gap:10px}
 .start h1{margin:0 0 6px;font-size:38px;line-height:1.1}
 .start .more{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px}
 .start .more button{min-height:48px;padding:0 4px;border-radius:16px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ink) 10%,transparent)}
@@ -147,8 +147,8 @@ header h2{margin-right:auto}
 }
 @media(orientation:landscape) and (min-width:800px){.start{grid-template-columns:min(690px,100%)}.modes button{padding:34px 10px 22px;gap:20px}.modes .symbols{--size:42px}.modes strong{font-size:24px}.modes small{font-size:15px}.start h1{font-size:48px}}
 .three{grid-template-columns:1fr 1.35fr 1fr}.three .plain{padding:0 4px;font-size:14px}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:14px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
-.tabs button{min-height:44px;border-radius:11px;font-weight:600}.tabs [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr) 1.3fr;padding:3px;border-radius:14px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.tabs button{min-height:44px;font-size:15px;border-radius:11px;font-weight:600}.tabs [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
 .score small{font-size:14px;font-weight:500;margin-left:8px}
 /* A daily board keeps its cards: a copy of each flies to the list, over the board. */
 .daily .match .face{animation:none}
@@ -165,5 +165,84 @@ header h2{margin-right:auto}
 @media(min-width:800px){.wide .finds li{gap:3px}.wide .finds li>span{width:25px;height:19px}.wide .finds span{--size:5.6px}}
 .tall .finds{width:242px}.tall .finds li>span{width:23px;height:17px}.tall .finds span{--size:5px}
 .finds path:last-child{stroke-width:6.5}
-@media(orientation:landscape) and (min-width:800px){.start{padding-left:max(12px,var(--in-l),var(--in-r));padding-right:max(12px,var(--in-l),var(--in-r))}}
 .total small{font-size:20px;margin-left:8px}
+
+/* Two players, one at each end of the phone. */
+/* Two people's fingers must never add up to a pinch or a scroll. */
+.two,.two *{touch-action:none}
+.two .scrim *{touch-action:pan-y}
+.p0{--p:var(--p0)}.p1{--p:var(--p1)}
+.turn-0{--ring:var(--p0)}.turn-1{--ring:var(--p1)}
+.side{position:absolute;display:flex;align-items:center;gap:10px;text-align:center}
+.far{rotate:180deg}
+.side dl{display:flex}
+.side dd{animation:bump .35s}
+.side div:first-child dd{font-size:34px;color:var(--p)}
+.deck dd{font-size:18px}
+@keyframes bump{40%{scale:1.3}}
+.call{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;border-radius:20px;color:var(--on);background:color-mix(in srgb,var(--p) 45%,var(--bg));transition:opacity .15s}
+/* The player's colour drains away as their time runs out. */
+.call::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--p);transform-origin:bottom;transform:scaleY(var(--left))}
+.call.mine::before{transition:transform .1s linear}
+.call.mine{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--p)}
+.call[aria-disabled=true]:not(.mine){opacity:.3}
+.call svg{width:min(64px,76%);height:auto}
+/* Wide: each player's corner is at their own right hand. The near one is under
+   the clock, the far one is diagonally opposite, and the buttons get the corner left over. */
+.two.wide .side{flex-direction:column;justify-content:flex-end;height:min(50%,300px);padding:10px 8px}
+.two.wide .side dl{flex-direction:column;gap:4px}
+.two.wide .call{width:100%;flex:0 1 150px;min-height:56px}
+.two.wide .near{right:0;width:var(--r)}
+.two.wide .side.far{left:0;width:var(--l)}
+.two.wide.at-left .near{right:auto;left:0;width:var(--l)}
+.two.wide.at-left .side.far{left:auto;right:0;width:var(--r)}
+.two.wide .near{bottom:max(0px,calc(var(--in-b) - 10px))}
+.two.wide .side.far{top:var(--in-t)}
+.two.wide.at-right nav{right:auto;left:0;width:var(--l)}
+.two.wide.at-left nav{left:auto;right:0;width:var(--r)}
+/* Tall: a bar at each end. */
+.two.tall .side{left:var(--l);right:var(--r);padding:10px 0;justify-content:space-between;gap:16px}
+.two.tall .near{bottom:var(--in-b);height:calc(var(--b) - var(--in-b))}
+.two.tall .side.far{top:var(--in-t);height:calc(var(--t) - var(--in-t))}
+.two.tall .side dl{gap:18px;align-items:flex-end}
+.two.tall .call{height:100%;flex:0 1 46%}
+.two.tall .call svg{width:auto;height:min(64px,84%)}
+.two.tall.at-bottom .near{left:calc(var(--l) + 124px)}
+.two.tall.at-bottom .side.far{right:calc(var(--r) + 124px)}
+.two.tall.at-bottom nav{right:auto;left:var(--l);gap:4px}
+/* Side by side: a bottom corner each, all facing one way. Wide, the buttons move
+   up to the top of the rail. Tall, the deck and the buttons go above the cards. */
+.two.wide .mate{left:0;width:var(--l);bottom:max(0px,calc(var(--in-b) - 10px))}
+.two.wide.at-left .mate{left:auto;right:0;width:var(--r)}
+.two.wide.beside nav{bottom:auto;top:max(10px,var(--in-t))}
+.two.tall.beside .side{width:calc((100% - var(--l) - var(--r) - 16px)/2);gap:12px}
+.two.tall.beside .near{left:auto}
+.two.tall.beside .mate{right:auto;bottom:var(--in-b);height:calc(var(--b) - var(--in-b));flex-direction:row-reverse}
+.two.tall.beside .deck{display:none}
+.two.tall.beside .call{flex:0 1 68%}
+.two.tall.beside.at-bottom nav{left:auto;right:var(--r);bottom:auto;top:var(--in-t);height:calc(var(--t) - var(--in-t));padding:0}
+/* Notes appear at the end of whoever they are for. */
+.two.tall .note{bottom:calc(var(--b) + 8px)}
+.note.far{bottom:auto;top:max(14px,var(--in-t));transform:translate(-50%,12px);left:auto;right:calc((100% + var(--r) - var(--l))/2)}
+.note.far.on{transform:translate(-50%,0)}
+.two.tall .note.far{top:calc(var(--t) + 8px);bottom:auto}
+/* At the end, both players can still read their own score. */
+.over main{opacity:1}
+.over [inert] :is(.board,nav,.call){opacity:.3}
+.duel{display:flex;justify-content:center;gap:10px}
+.duel span{min-width:96px;padding:12px 8px;border-radius:18px;background:var(--p);color:var(--on);font-size:52px;line-height:1;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.games .duel{gap:5px}.games .duel span{min-width:40px;padding:5px 6px;border-radius:9px;font-size:18px}
+.score .detail{font-size:16px;font-weight:500}
+/* One or two players: a quiet pair of icons in the corner of Classic's card. */
+.with-players{position:relative;display:grid}
+.players{--w:38px;position:absolute;top:0;right:4px;display:flex}
+.modes .players button{display:grid;grid-template-columns:1fr;place-items:center;width:var(--w);min-height:44px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
+.players svg{width:30px;height:28px;padding:4px 5px;border-radius:9px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
+.players [aria-pressed=true] svg{opacity:1;background:color-mix(in srgb,var(--card-ink) 11%,transparent)}
+@media(orientation:landscape) and (max-width:799px){.players{--w:31px;right:2px}}
+.seats{grid-template-columns:1fr 1fr}
+/* The start page is centred on the whole screen. Held upright its cards pass
+   below the clock. Held sideways they need equal room kept clear on both sides. */
+.start{--x:12px;--y:max(12px,var(--in-t),var(--in-b));padding:var(--y) var(--x)}
+@media(orientation:landscape){.start{--x:max(12px,var(--in-l),var(--in-r))}}
+@media(orientation:landscape) and (max-height:400px){.start{gap:8px}.start h1{font-size:28px;margin:0}.modes button{padding-top:12px;gap:6px}.modes .symbols{--size:22px}.start .more button{min-height:44px}}
