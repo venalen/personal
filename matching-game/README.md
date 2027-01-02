@@ -1,0 +1,28 @@
+# Matching game
+
+A solo card-matching game for a folding phone, installable to the Home Screen and playable offline. React and TypeScript, no other runtime dependencies.
+
+    npm install
+    npm test            # rules, layout and history
+    npm run typecheck
+    npm run build       # writes the static site to dist/
+    npm start           # builds, then serves it at http://127.0.0.1:8000
+
+Needs Node 22.18 or later, which runs the TypeScript files directly.
+
+- `src/name.ts`: the game's name, in one place. Nothing else depends on it, so renaming keeps saved games.
+- `src/game.ts`: the rules. No UI or browser code.
+- `src/layout.ts`: where each card goes on a given screen.
+- `src/save.ts`, `src/history.ts`: the current game, settings and finished games, in this browser's `localStorage`.
+- `src/sw.js`: the service worker that keeps the game on the phone. `build.mjs` fills in its file list and version.
+- `src/App.tsx`: the board, menu and dialogs.
+- `src/themes.ts`: colour themes.
+- `icons/`: `icon.svg` is the source. Export it to the three PNG sizes after changing it.
+
+## Hosting
+
+`dist/` is plain files with relative paths, so any static host works, at a domain root or in a subfolder. It must be HTTPS, which service workers require.
+
+Open the page in Safari, then Share > Add to Home Screen. Open it once from the icon while online before relying on it offline. Updates download in the background and appear the next time the game is opened.
+
+Saves belong to the site's address and to the Home Screen app. Changing host, or deleting the icon, starts again with an empty history.
