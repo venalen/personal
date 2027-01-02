@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <clipPath id="oval"><path d="M30 5a23 23 0 0 1 23 23V62a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z"/></clipPath>
   <rect width="512" height="512" fill="#ffc93c"/>
-  <g stroke-width="6" stroke-linejoin="round">
-    <g transform="translate(150 262) rotate(-14)"><rect x="-62" y="-90" width="124" height="180" rx="20" fill="#fffdf7"/><path transform="translate(-36 -54) scale(1.2)" d="M30 4 55 45 30 86 5 45Z" fill="#e8412c" stroke="#e8412c"/></g>
-    <g transform="translate(362 262) rotate(14)"><rect x="-62" y="-90" width="124" height="180" rx="20" fill="#fffdf7"/><path transform="translate(-36 -54) scale(1.2)" d="M7 18C7 7.9 16 4.5 27 4.5C43 4.5 54 13.5 54 28.1C54 40.5 42 43.9 42 54C42 61.9 53 64.1 53 72C53 82.1 44 85.5 33 85.5C17 85.5 6 76.5 6 61.9C6 49.5 18 46.1 18 36C18 28.1 7 25.9 7 18Z" fill="none" stroke="#33241a"/></g>
-    <g transform="translate(256 244)"><rect x="-68" y="-98" width="136" height="196" rx="22" fill="#fffdf7" stroke="#ffc93c" stroke-width="12" paint-order="stroke"/><path transform="translate(-39 -58) scale(1.3)" d="M30 5a23 23 0 0 1 23 23V62a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z" fill="#7b3fd1" stroke="#7b3fd1"/></g>
+  <g transform="translate(256 262) scale(1.14) translate(-256 -250)" stroke-width="7" stroke-linejoin="round">
+    <g transform="translate(150 262) rotate(-14)"><rect x="-62" y="-90" width="124" height="180" rx="20" fill="#fffdf7"/><path transform="translate(-39 -58.5) scale(1.3)" d="M30 4 55 45 30 86 5 45Z" fill="#e8412c" stroke="#e8412c"/></g>
+    <g transform="translate(362 262) rotate(14)"><rect x="-62" y="-90" width="124" height="180" rx="20" fill="#fffdf7"/><path transform="translate(-39 -58.5) scale(1.3)" d="M7 18C7 7.9 16 4.5 27 4.5C43 4.5 54 13.5 54 28.1C54 40.5 42 43.9 42 54C42 61.9 53 64.1 53 72C53 82.1 44 85.5 33 85.5C17 85.5 6 76.5 6 61.9C6 49.5 18 46.1 18 36C18 28.1 7 25.9 7 18Z" fill="none" stroke="#15866f"/></g>
+    <g transform="translate(256 244)"><rect x="-68" y="-98" width="136" height="196" rx="22" fill="#fffdf7" stroke="#ffc93c" stroke-width="12" paint-order="stroke"/><g transform="translate(-39 -58.5) scale(1.3)" stroke="#8163b0"><path d="M-90 98l104-104M-72 98l104-104M-54 98l104-104M-36 98l104-104M-18 98l104-104M0 98l104-104M18 98l104-104M36 98l104-104M54 98l104-104M72 98l104-104M90 98l104-104" stroke-width="5.5" clip-path="url(#oval)"/><path d="M30 5a23 23 0 0 1 23 23V62a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z" fill="none"/></g></g>
   </g>
 </svg>

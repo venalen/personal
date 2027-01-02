@@ -12,7 +12,8 @@ Needs Node 22.18 or later, which runs the TypeScript files directly.
 
 - `src/name.ts`: the game's name, in one place. Nothing else depends on it, so renaming keeps saved games.
 - `src/game.ts`: the rules. No UI or browser code.
-- `src/layout.ts`: where each card goes on a given screen.
+- `src/layout.ts`: where the cards and buttons go on a given screen.
+- `src/useScreen.ts`: the page's size and safe areas, including the iPhone Duo's clock column.
 - `src/save.ts`, `src/history.ts`: the current game, settings and finished games, in this browser's `localStorage`.
 - `src/sw.js`: the service worker that keeps the game on the phone. `build.mjs` fills in its file list and version.
 - `src/App.tsx`: the board, menu and dialogs.
@@ -26,5 +27,7 @@ GitHub Pages serves the game at https://venalen.github.io/personal/. `.github/wo
 `dist/` is plain files with relative paths, so any other static HTTPS host works too.
 
 Open the page in Safari, then Share > Add to Home Screen. Open it once from the icon while online before relying on it offline. Updates download in the background and appear the next time the game is opened.
+
+iOS reads the full-screen setting (`apple-mobile-web-app-status-bar-style`) only when the icon is added, so changing it means deleting the icon and adding it again, which also deletes that app's saves.
 
 Saves belong to the site's address and to the Home Screen app. Changing host, or deleting the icon, starts again with an empty history.
