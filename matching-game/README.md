@@ -3,7 +3,7 @@
 A solo card-matching game for a folding phone, installable to the Home Screen and playable offline. React and TypeScript, no other runtime dependencies.
 
     npm install
-    npm test            # rules, layout and history
+    npm test            # rules, modes, saves, layout and history
     npm run typecheck
     npm run build       # writes the static site to dist/
     npm start           # builds, then serves it at http://127.0.0.1:8000
@@ -11,10 +11,11 @@ A solo card-matching game for a folding phone, installable to the Home Screen an
 Needs Node 22.18 or later, which runs the TypeScript files directly.
 
 - `src/name.ts`: the game's name, in one place. Nothing else depends on it, so renaming keeps saved games.
-- `src/game.ts`: the rules. No UI or browser code.
+- `src/game.ts`: the rules, including each mode's. No UI or browser code.
+- `src/daily.ts`: the daily board and streak. The date alone decides the board, so changing how it is dealt changes everyone's puzzle.
 - `src/layout.ts`: where the cards and buttons go on a given screen.
 - `src/useScreen.ts`: the page's size and safe areas, including the iPhone Duo's clock column.
-- `src/save.ts`, `src/history.ts`: the current game, settings and finished games, in this browser's `localStorage`.
+- `src/save.ts`, `src/history.ts`: each mode's current game, settings and finished games, in this browser's `localStorage`.
 - `src/sw.js`: the service worker that keeps the game on the phone. `build.mjs` fills in its file list and version.
 - `src/App.tsx`: the board, menu and dialogs.
 - `src/themes.ts`: colour themes.

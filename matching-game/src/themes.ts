@@ -9,6 +9,8 @@ export type Theme = {
   ink: string
   ring?: string
   card: string
+  /** Text on a card, where the theme's ink would not show. */
+  cardInk?: string
   /** See-through cards with a bright rim. */
   glass?: boolean
   sheet: string
@@ -23,7 +25,7 @@ const blob = (at: string, size: string, color: string) => `radial-gradient(${siz
 export const THEMES: Theme[] = [
   { id: 'paper', name: 'Paper', bg: '#e6d8bd', ink: '#3b2f21', card: '#fffdf8', sheet: '#f5ecd9', colors: ['#c2412f', '#3d7a50', '#70578f'], names: RGP },
   { id: 'marigold', name: 'Marigold', bg: '#ffc93c', ink: '#2b1d0e', card: '#fffdf7', sheet: '#fff6dc', colors: ['#e03a2b', '#1b8055', '#7d5cae'], names: RGP },
-  { id: 'lagoon', name: 'Lagoon', dark: true, bg: '#0b5563', ink: '#f2fbfa', ring: '#ffc93c', card: '#fbfaf4', sheet: '#0e6474', colors: ['#d93f30', '#218a4f', '#7355a0'], names: RGP },
+  { id: 'lagoon', name: 'Lagoon', dark: true, bg: '#0b5563', ink: '#f2fbfa', ring: '#ffc93c', card: '#fbfaf4', cardInk: '#0b3a44', sheet: '#0e6474', colors: ['#d93f30', '#218a4f', '#7355a0'], names: RGP },
   { id: 'blossom', name: 'Blossom', bg: '#f6b3c2', ink: '#3b1226', card: '#fffafa', sheet: '#ffe6ec', colors: ['#d81e5b', '#12897b', '#7d60a8'], names: ['pink', 'teal', 'purple'] },
   { id: 'midnight', name: 'Midnight', dark: true, bg: '#14122b', ink: '#f1efff', card: '#262347', sheet: '#201d3d', colors: ['#ff7262', '#b5a6dc', '#ffe08a'], names: ['coral', 'lilac', 'cream'] },
   { id: 'plain', name: 'Plain', bg: '#ffffff', ink: '#16161a', card: '#f1f1ee', sheet: '#ffffff', colors: ['#d7263d', '#15866f', '#735a9c'], names: RGP },
