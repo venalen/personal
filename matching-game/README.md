@@ -21,7 +21,9 @@ Needs Node 22.18 or later, which runs the TypeScript files directly.
 
 ## Hosting
 
-`dist/` is plain files with relative paths, so any static host works, at a domain root or in a subfolder. It must be HTTPS, which service workers require.
+GitHub Pages serves the game at https://venalen.github.io/personal/. `.github/workflows/matching-game.yml` publishes it whenever a change to this folder reaches `master`. The repository's Pages source has to be set to GitHub Actions (Settings > Pages).
+
+`dist/` is plain files with relative paths, so any other static HTTPS host works too.
 
 Open the page in Safari, then Share > Add to Home Screen. Open it once from the icon while online before relying on it offline. Updates download in the background and appear the next time the game is opened.
 
