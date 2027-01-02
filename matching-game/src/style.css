@@ -59,7 +59,7 @@ nav svg,.round svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-w
 .note.on{opacity:1;transform:translate(-50%,0)}
 .at-bottom .note{bottom:calc(var(--b) + 6px)}
 
-.scrim{position:absolute;inset:0;display:grid;place-items:center;padding:max(12px,var(--in-t)) max(12px,var(--in-r)) max(12px,var(--in-b)) max(12px,var(--in-l))}
+.scrim{--sides:max(12px,var(--in-l),var(--in-r));--ends:max(12px,var(--in-t),var(--in-b));position:absolute;inset:0;display:grid;place-items:center;padding:var(--ends) max(12px,var(--in-r)) var(--ends) max(12px,var(--in-l))}
 /* Fade the page instead of laying grey over it: iOS copies a full-screen layer's
    colour into its own status strip, and can leave it there. */
 main,.start{transition:opacity .15s}
@@ -106,6 +106,11 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .row>span{--size:20px;height:58px;border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
 .score{display:grid;gap:8px}.score div{display:flex;justify-content:space-between;align-items:baseline}.score dt{font-size:16px}.score dd{font-size:20px}
-/* Open landscape: sheets take the right half, clear of the crease. */
-@media(min-width:800px) and (orientation:landscape){.scrim{justify-items:center;padding-left:calc(50% + 20px)}}
+/* Equal sides centre a panel on the screen, clear of the clock. On the closed
+   phone held upright only the small one fits that way, so the others centre on
+   the space beside the clock. */
+.scrim.small{padding-left:var(--sides);padding-right:var(--sides)}
+@media(min-width:600px){.scrim{padding-left:var(--sides);padding-right:var(--sides)}}
+.small .sheet{width:min(100%,260px);text-align:center}
+.small header{justify-content:center}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}

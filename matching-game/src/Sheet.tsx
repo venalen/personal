@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, type ReactNode } from 'react'
 
-/** A panel over the board. On the open phone it keeps to one side of the crease. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** A panel over the board. A small one has only its title and its own button. */
+export function Sheet({ title, small, onClose, children }: { title: string; small?: boolean; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -19,13 +19,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     }
   }
   return (
-    <div className="scrim" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className={small ? 'scrim small' : 'scrim'} onClick={e => !small && e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
         <header>
           <h2>{title}</h2>
-          <button id="close" className="round" aria-label="Close" onClick={onClose}>
+          {!small && <button id="close" className="round" aria-label="Close" onClick={onClose}>
             <svg viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18" /></svg>
-          </button>
+          </button>}
         </header>
         {children}
       </div>

@@ -138,8 +138,8 @@ export function App({ saved }: { saved: Save }) {
           })}
         </section>
         <nav aria-label="Game">
-          <button id="menu" onClick={() => setPanel('menu')}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>
           <button id="pause" disabled={game.done} onClick={() => setPanel('pause')}><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" /></svg>Pause</button>
+          <button id="menu" onClick={() => setPanel('menu')}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>
           <button id="hint" disabled={game.done || game.hinted.length === 3} onClick={() => act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint</button>
         </nav>
       </main>}
@@ -147,8 +147,7 @@ export function App({ saved }: { saved: Save }) {
 
       {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart }} onOpen={setPanel} onClose={() => setPanel(null)} />}
       {panel === 'pause' && (
-        <Sheet title="Paused" onClose={() => setPanel(null)}>
-          <p>{clock(elapsed)}, {game.found.length} {game.found.length === 1 ? 'match' : 'matches'} found. The cards are hidden until you resume.</p>
+        <Sheet title="Paused" small onClose={() => setPanel(null)}>
           <button id="resume" className="main" onClick={() => setPanel(null)}>Resume</button>
         </Sheet>
       )}
