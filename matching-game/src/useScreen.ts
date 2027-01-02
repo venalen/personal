@@ -54,14 +54,3 @@ export function useScreen(): Screen {
   }, [probe])
   return screen
 }
-
-export function useMedia(query: string) {
-  const [on, setOn] = useState(() => matchMedia(query).matches)
-  useEffect(() => {
-    const media = matchMedia(query)
-    const update = () => setOn(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [query])
-  return on
-}

@@ -4,7 +4,7 @@ html,body,#root{height:100%}
 /* iOS can bring a Home Screen app back in a shortened page. A document this tall
    prompts it to give the full height back. */
 html{min-height:100lvh}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--scene,none) center/cover no-repeat var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 h2,h3,p,dl,dd{margin:0}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -114,3 +114,25 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .small .sheet{width:min(100%,260px);text-align:center}
 .small header{justify-content:center}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+
+/* Glass cards: see-through, with light caught along the top edge. */
+.glass{--k:.26;--s:.08}.glassy i{--k:.4;--s:.2}
+.glass[style*="color-scheme: dark"]{--k:.1;--s:.025}
+/* Faint light on the glass: a streak, a thin one beside it, and a glow in the far corner. */
+.glass .face,.glass .last>span,.glass .fan>span,.glassy i{border:1px solid rgb(255 255 255/calc(.85*var(--k)));
+background-origin:border-box;background-image:linear-gradient(118deg,transparent var(--x,10%),rgb(255 255 255/calc(.2*var(--k))) calc(var(--x,10%) + .4%),rgb(255 255 255/calc(.78*var(--s))) calc(var(--x,10%) + 20%),transparent calc(var(--x,10%) + 20.4%),transparent calc(var(--x,10%) + 24%),rgb(255 255 255/calc(.5*var(--s))) calc(var(--x,10%) + 24.4%),rgb(255 255 255/calc(.5*var(--s))) calc(var(--x,10%) + 28%),transparent calc(var(--x,10%) + 28.4%)),radial-gradient(90% 60% at 100% 105%,rgb(255 255 255/calc(.65*var(--s))),transparent 70%);
+box-shadow:inset 1px 1px 1px rgb(255 255 255/calc(.95*var(--k))),inset -1px -1px 1px rgb(255 255 255/calc(.6*var(--k))),inset 0 0 22px rgb(255 255 255/calc(.35*var(--k))),0 6px 18px rgb(16 28 42/.14),0 1px 3px rgb(16 28 42/.1)}
+.glass .card:nth-child(3n+2){--x:16%}.glass .card:nth-child(3n){--x:4%}
+.glass .face{-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)}
+:root.glass .card:is(.picked,.match,.miss) .face{box-shadow:0 0 0 4px var(--ring),inset 2px 2px 1px rgb(255 255 255/calc(.95*var(--k))),0 10px 20px rgb(0 0 0/.28)}
+.glass .row>span{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.total{font-size:56px;line-height:1;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;padding:4px 0 8px}
+header h2{margin-right:auto}
+.small header h2{margin:0}
+.link{min-height:44px;padding:0 12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.games li b{margin-left:auto}
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;text-align:left}.pick b{margin-left:auto}
+.games b{display:flex;align-items:center;gap:6px}.medal{width:24px;height:24px}
+.box{flex:none;width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.box path{opacity:0}
+[aria-checked=true]>.box{stroke:var(--bg)}[aria-checked=true]>.box rect{fill:var(--ink);stroke:var(--ink)}[aria-checked=true]>.box path{opacity:1}
+.main.danger,.danger{color:#fff;background:#b3261e}.danger:disabled{opacity:.4}
