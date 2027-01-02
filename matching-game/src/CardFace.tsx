@@ -33,8 +33,8 @@ export function Symbols({ card }: { card: Card }) {
       {Array.from({ length: count + 1 }, (_, i) => (
         <svg key={i} viewBox="0 0 60 90">
           {fill === 0 && <path d={path} fill="currentColor" />}
-          {fill === 1 && <path d={HATCH} stroke="currentColor" strokeWidth="3.6" clipPath={`url(#inside-${shape})`} />}
-          <path d={path} fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" />
+          {fill === 1 && <path d={HATCH} stroke="currentColor" strokeWidth="3" clipPath={`url(#inside-${shape})`} />}
+          <path d={path} fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinejoin="round" />
         </svg>
       ))}
     </span>
