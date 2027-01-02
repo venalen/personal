@@ -58,7 +58,7 @@ export function App({ saved }: { saved: Save }) {
   const [note, setNote] = useState('')
   const screen = useScreen()
   const theme = resolveTheme(themeId)
-  const place = layout(screen, game.board.length)
+  const place = layout(screen, game.board.length, mode === 'daily' ? 12 : 0)
 
   useLayoutEffect(() => {
     const root = document.documentElement
@@ -117,10 +117,13 @@ export function App({ saved }: { saved: Save }) {
     seen.current = game
     if (before.mode !== game.mode || game.found.length < before.found.length) return
     if (!game.done || before.done) return
-    setPanel('done')
     const finish = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), ms: time.current[mode], hints: game.hints, mode, ...(mode === 'sprint' && { found: game.found.length }) }
     setHistory(h => merge(h, [finish]))
-    if (game.day) setStreak(s => extend(s, game.day!))
+    if (!game.day) return setPanel('done')
+    setStreak(s => extend(s, game.day!))
+    // Let the last match reach the list first.
+    const id = setTimeout(() => setPanel(p => p ?? 'done'), 750)
+    return () => clearTimeout(id)
   }, [game])
 
   useEffect(() => {
@@ -235,7 +238,7 @@ function CardButton({ card, label, box, order, state, onPick }: {
   // Size from the card so one, two or three symbols all match.
   const size = Math.min(box.w / 3.9, box.h * 0.5)
   return (
-    <button className={`card ${state}`} aria-label={label} aria-pressed={state !== '' && state !== 'hinted'}
+    <button data-card={card} className={`card ${state}`} aria-label={label} aria-pressed={state !== '' && state !== 'hinted'}
       style={{ width: box.w, height: box.h, transform: `translate(${box.x}px,${box.y}px)`, '--size': `${size}px`, '--delay': `${(order % 4) * 35}ms` } as React.CSSProperties}
       // Act on touch-down for speed; keyboards and screen readers send detail 0.
       onPointerDown={e => e.button === 0 && e.isPrimary && onPick()}
@@ -256,8 +259,32 @@ function NewGame({ game, restart, main }: { game: Game; restart: () => void; mai
 
 /** The daily board's matches so far, with an empty place for each one left. */
 function FoundList({ found, theme }: { found: Triple[]; theme: Theme }) {
+  const list = useRef<HTMLOListElement>(null)
+  const before = useRef(found.length)
+  // A new match flies from its cards on the board to its place here.
+  useLayoutEffect(() => {
+    const added = found.length > before.current
+    before.current = found.length
+    if (!added || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+    const lifted = '0 1px 3px rgb(0 0 0/.45)' // drawn at the tile's size, so it grows with it
+    const tiles = list.current!.children[found.length - 1]!.children
+    found.at(-1)!.forEach((card, i) => {
+      const from = document.querySelector(`[data-card="${card}"]`)?.getBoundingClientRect()
+      const tile = tiles[i]!
+      const to = tile.getBoundingClientRect()
+      if (!from) return
+      const x = from.x + from.width / 2 - to.x - to.width / 2
+      const y = from.y + from.height / 2 - to.y - to.height / 2
+      const size = from.width / to.width
+      tile.animate([
+        { transform: `translate(${x}px,${y}px) scale(${size * 0.9})`, boxShadow: lifted },
+        { transform: `translate(${x * 0.45}px,${y * 0.55}px) scale(${size * 0.5})`, boxShadow: lifted, offset: 0.5 },
+        { transform: 'none', boxShadow: '0 0 0 transparent' },
+      ], { duration: 520, delay: i * 60, easing: 'ease-in-out', fill: 'backwards' })
+    })
+  }, [found.length])
   return (
-    <ol className="finds" aria-label="Matches found">
+    <ol ref={list} className="finds" aria-label="Matches found">
       {Array.from({ length: DAILY_MATCHES }, (_, i) => {
         const t = found[i]
         return <li key={i} aria-label={t ? t.map(c => describe(c, theme)).join(', ') : 'Not found yet'}>{(t ?? [0, 1, 2]).map(c => <span key={c}>{t && <Symbols card={c} />}</span>)}</li>

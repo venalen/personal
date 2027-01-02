@@ -16,7 +16,8 @@ export type Layout = {
 
 const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(x, hi))
 
-export function layout({ w, h, insets }: Screen, count: number): Layout {
+/** `spare` is extra room between the progress area and the cards. */
+export function layout({ w, h, insets }: Screen, count: number, spare = 0): Layout {
   const wide = w > h
   const cols = wide ? 4 : 3
   const rows = Math.max(12 / cols, Math.ceil(count / cols))
@@ -36,9 +37,12 @@ export function layout({ w, h, insets }: Screen, count: number): Layout {
   const edges: Insets = wide
     ? { left: Math.max(insets.left, rail), right: Math.max(insets.right, rail), top: insets.top + pad, bottom: foot }
     : {
-      left: Math.max(insets.left, side), right: Math.max(insets.right, side), top: insets.top + (roomy ? 64 : 56),
+      left: Math.max(insets.left, side), right: Math.max(insets.right, side), top: insets.top + (roomy ? 64 : 56) + spare,
       bottom: buttons === 'bottom' ? insets.bottom + (roomy ? 76 : 64) : foot,
     }
+
+  // The progress column is on the side without the buttons.
+  if (wide) edges[clockLeft ? 'right' : 'left'] += spare
 
   const area = { x: edges.left, y: edges.top, w: w - edges.left - edges.right, h: h - edges.top - edges.bottom }
   const maxW = (area.w - gap * (cols - 1)) / cols

@@ -14,8 +14,8 @@ svg{display:block}
 #inset-probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .app{position:fixed;inset:0;overflow:hidden}
 
-.card{position:absolute;left:0;top:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),width .32s,height .32s}
-.face{display:grid;place-items:center;width:100%;height:100%;border-radius:clamp(10px,calc(var(--size)*.42),20px);background:var(--card);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 22%,transparent);animation:deal .3s var(--delay) cubic-bezier(.2,.9,.3,1.2) backwards;transition:transform .12s,box-shadow .12s}
+.card{position:absolute;left:0;top:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),width .32s,height .32s;animation:arrive .3s var(--delay) cubic-bezier(.2,.9,.3,1.2) backwards}
+.face{display:grid;place-items:center;width:100%;height:100%;border-radius:clamp(10px,calc(var(--size)*.42),20px);background:var(--card);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 22%,transparent);transition:transform .12s,box-shadow .12s}
 .symbols{display:flex;gap:calc(var(--size)*.18)}
 .symbols svg{width:var(--size);height:auto;overflow:visible}
 .card:focus-visible{outline:0}
@@ -24,6 +24,8 @@ svg{display:block}
 .hinted .face{box-shadow:inset 0 0 0 4px color-mix(in srgb,var(--ring) 60%,transparent)}
 .match .face{animation:lift .38s forwards}
 .miss .face{animation:shake .34s}
+/* On the card, not its face, so that it does not play again after a shake. */
+@keyframes arrive{from{scale:.6;opacity:0}}
 @keyframes deal{from{transform:scale(.6);opacity:0}}
 @keyframes lift{40%{transform:scale(1.07)}to{transform:scale(.5);opacity:0}}
 @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
@@ -148,18 +150,20 @@ header h2{margin-right:auto}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:14px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .tabs button{min-height:44px;border-radius:11px;font-weight:600}.tabs [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
 .score small{font-size:14px;font-weight:500;margin-left:8px}
-/* A daily board keeps its cards, so a match hops instead of leaving. */
-.daily .match .face{animation:hop .38s}
-@keyframes hop{45%{transform:translateY(-3px) scale(1.07)}}
+/* A daily board keeps its cards: a copy of each flies to the list, over the board. */
+.daily .match .face{animation:none}
+.daily .info{z-index:1;pointer-events:none}
+.daily.tall .info{padding-bottom:12px}
 .finds{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px;width:206px}
 .finds li{display:flex;gap:2px}
 .finds span{--size:4.5px}
 .finds li>span{display:grid;place-items:center;width:20px;height:15px;border-radius:4px;background:var(--card)}
 .finds li>span:empty{background:color-mix(in srgb,var(--ink) 16%,transparent)}
 .finds .symbols{gap:1px}
+.wide .finds li>span{width:18px;height:14px}.wide .finds span{--size:4.2px}
 .wide .finds{width:auto;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:8px}
-@media(min-width:800px){.wide .finds li{gap:3px}.wide .finds li>span{width:27px;height:21px;--size:6px}.wide .finds span{--size:6px}}
+@media(min-width:800px){.wide .finds li{gap:3px}.wide .finds li>span{width:25px;height:19px}.wide .finds span{--size:5.6px}}
 .tall .finds{width:242px}.tall .finds li>span{width:23px;height:17px}.tall .finds span{--size:5px}
-.finds path{stroke-width:8}
+.finds path:last-child{stroke-width:6.5}
 @media(orientation:landscape) and (min-width:800px){.start{padding-left:max(12px,var(--in-l),var(--in-r));padding-right:max(12px,var(--in-l),var(--in-r))}}
 .total small{font-size:20px;margin-left:8px}
