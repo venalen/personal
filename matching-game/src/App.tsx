@@ -16,7 +16,7 @@ const clock = (ms: number) => {
 }
 const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 
-type Panel = 'menu' | 'help' | 'history' | 'colours' | 'done' | null
+type Panel = 'menu' | 'pause' | 'help' | 'history' | 'colours' | 'done' | null
 
 export function App({ saved }: { saved: Save }) {
   const [game, act] = useReducer(play, saved.game)
@@ -107,12 +107,15 @@ export function App({ saved }: { saved: Save }) {
     Object.fromEntries(Object.entries({ l: left, r: right, t: top, b: bottom }).map(([k, v]) => [`--${name}${k}`, `${v}px`]))
   const space = { ...px('', place.edges), ...px('in-', screen.insets) } as React.CSSProperties
 
+  // No studying the board while the clock is stopped.
+  const covered = panel !== null && !game.done
+
   const last = game.found.at(-1)
   const stats: [string, string | number][] = [['Found', game.found.length], ['In deck', game.deck.length]]
   if (showTime) stats.push(['Time', clock(elapsed)])
 
   return (
-    <div className={`app ${place.mode} at-${place.buttons}`} style={space}>
+    <div className={`app ${place.mode} at-${place.buttons} ${covered ? 'covered' : ''}`} style={space}>
       <SharedDefs />
       {home && <Start {...{ game, elapsed, theme, restart }} covered={!!panel} onContinue={() => setHome(false)} onOpen={setPanel} />}
       {!home && <h1 className="sr">{NAME}</h1>}
@@ -136,13 +139,19 @@ export function App({ saved }: { saved: Save }) {
         </section>
         <nav aria-label="Game">
           <button id="menu" onClick={() => setPanel('menu')}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>
-          <button id="help" onClick={() => setPanel('help')}><svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 1 1 5.6 3.7c-1 .5-1.6 1.2-1.6 2.3M12 19v.1" /></svg>Rules</button>
+          <button id="pause" disabled={game.done} onClick={() => setPanel('pause')}><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" /></svg>Pause</button>
           <button id="hint" disabled={game.done || game.hinted.length === 3} onClick={() => act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint</button>
         </nav>
       </main>}
       <p className={note ? 'note on' : 'note'} role="status">{note}</p>
 
-      {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
+      {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart }} onOpen={setPanel} onClose={() => setPanel(null)} />}
+      {panel === 'pause' && (
+        <Sheet title="Paused" onClose={() => setPanel(null)}>
+          <p>{clock(elapsed)}, {game.found.length} {game.found.length === 1 ? 'match' : 'matches'} found. The cards are hidden until you resume.</p>
+          <button id="resume" className="main" onClick={() => setPanel(null)}>Resume</button>
+        </Sheet>
+      )}
       {panel === 'help' && <Help theme={theme} onClose={() => setPanel(null)} />}
       {panel === 'colours' && <Sheet title="Colours" onClose={() => setPanel(null)}><Themes {...{ themeId, setThemeId }} /></Sheet>}
       {panel === 'history' && <History games={history} best={best} onClose={() => setPanel(null)} />}
@@ -229,14 +238,17 @@ function Themes({ themeId, setThemeId }: { themeId: string; setThemeId: (id: str
   )
 }
 
-function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart, onHistory, onClose }: {
+function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart, onOpen, onClose }: {
   game: Save['game']; theme: Theme; themeId: string; setThemeId: (id: string) => void
-  showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; onHistory: () => void; onClose: () => void
+  showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; onOpen: (p: Panel) => void; onClose: () => void
 }) {
   return (
     <Sheet title={NAME} onClose={onClose}>
       <NewGame game={game} restart={restart} main />
-      <button id="history" className="plain" onClick={onHistory}>Past games</button>
+      <div className="pair">
+        <button id="history" className="plain" onClick={() => onOpen('history')}>Past games</button>
+        <button id="help" className="plain" onClick={() => onOpen('help')}>Rules</button>
+      </div>
       <h3>Colours</h3>
       <Themes {...{ themeId, setThemeId }} />
       <button id="time" className="toggle" role="switch" aria-checked={showTime} onClick={() => setShowTime(!showTime)}>Show the time<i /></button>

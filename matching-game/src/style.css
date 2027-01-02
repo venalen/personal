@@ -84,6 +84,8 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .main,.confirm button{min-height:48px;border-radius:16px;font-weight:700;padding:0 16px}
 .main{background:var(--ink);color:var(--sheet)}
 .plain{min-height:48px;border-radius:16px;font-weight:700;box-shadow:inset 0 0 0 2px var(--ink)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.covered .card .symbols{visibility:hidden}
 .games{list-style:none;margin:0;padding:0}
 .games li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 .games small{display:block;font-size:13px}
