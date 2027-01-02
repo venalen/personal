@@ -23,6 +23,11 @@ const NAMES: Record<Mode, string> = { classic: 'Classic', sprint: 'Sprint', dail
 const HOME_MODES = ['classic', 'sprint', 'daily'] as const
 const underway = (game: Game, ms: number) => !game.done && (ms > 0 || game.found.length > 0)
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
+/** How far an unfinished game has got, in two short parts. */
+const progress = (g: Game, ms: number): [string, string] =>
+  g.two ? [`${scoreOf(g.two, 0)} to ${scoreOf(g.two, 1)}`, `${g.deck.length} in the deck`]
+  : g.mode === 'daily' ? [`${g.found.length} of ${DAILY_MATCHES}`, '']
+  : [`${g.found.length} found`, g.mode === 'sprint' ? `${countdown(timeLeft(g, ms))} left` : `${clock(ms)} so far`]
 const matches = (n: number) => plural(n, 'match', 'matches')
 /** What a finished game is judged on. */
 const result = (f: Finish) => modeOf(f) === 'sprint' ? matches(f.found!) : clock(f.ms)
@@ -41,7 +46,7 @@ function useToday() {
   return today
 }
 
-type Panel = 'setup' | 'menu' | 'pause' | 'help' | 'history' | 'backup' | 'colours' | 'done' | null
+type Panel = 'resume' | 'setup' | 'menu' | 'pause' | 'help' | 'history' | 'backup' | 'colours' | 'done' | null
 
 export function App({ saved }: { saved: Save }) {
   const [mode, setMode] = useState<Mode>('classic')
@@ -174,12 +179,17 @@ export function App({ saved }: { saved: Save }) {
   }
   const restart = () => begin(mode)
   const goHome = () => { setNote(''); setPanel(null); setHome(true) }
-  /** From the start page: carry on with that mode's game, or deal a new one. */
+  /** From the start page: deal a new game, or ask first if that mode has one underway.
+      Daily just carries on, as its board is the same all day. */
   const open = (m: Mode) => {
     const g = games[m]
     if (m === 'daily' ? g.day !== today : !underway(g, times[m])) return begin(m)
     // Nobody is ready to pick straight from the start page.
     if (m === 'two') send([m, { type: 'release' }])
+    if (m !== 'daily') {
+      setMode(m)
+      return setPanel('resume')
+    }
     enter(m)
     if (g.done) setPanel('done')
   }
@@ -241,6 +251,12 @@ export function App({ saved }: { saved: Save }) {
       {two && !two.beside && <p className={note && noteTo !== 0 ? 'note far on' : 'note far'} aria-hidden="true">{note}</p>}
 
       {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart, goHome, act }} onOpen={setPanel} onClose={() => setPanel(null)} />}
+      {panel === 'resume' && (
+        <Sheet title={NAMES[mode]} onClose={() => setPanel(null)}>
+          <p>{progress(game, times[mode]).join(', ')}</p>
+          <div className="pair"><button id="fresh" className="plain" onClick={restart}>New game</button><button id="continue" className="main" onClick={() => enter(mode)}>Continue</button></div>
+        </Sheet>
+      )}
       {panel === 'setup' && two && (
         <Sheet title="Two players" onClose={() => setPanel(null)}>
           <p>See a match? Tap your hand first.</p>
@@ -430,16 +446,15 @@ function Start({ games, times, history, theme, today, streak, players, setPlayer
     const g = games[m]
     const time = clock(times[m])
     const best = bestOf(history, m)
-    if (m === 'two') return underway(g, times[m])
-      ? [`Continue: ${scoreOf(g.two!, 0)} to ${scoreOf(g.two!, 1)}`, `${g.deck.length} in the deck`]
-      : ['Highest score wins', 'Share the phone']
+    const [far, rest] = progress(g, times[m])
+    if (m === 'two') return underway(g, times[m]) ? [`Continue: ${far}`, rest] : ['Highest score wins', 'Share the phone']
     if (m === 'daily') {
       const run = streak > 0 ? `${streak}-day streak` : ''
       if (g.day === today && g.done) return [`Solved in ${time}`, run]
-      if (g.day === today && underway(g, times[m])) return [`Continue: ${g.found.length} of ${DAILY_MATCHES}`, run]
+      if (g.day === today && underway(g, times[m])) return [`Continue: ${far}`, run]
       return [dayShort.format(dateOf(today)), run || `Find all ${DAILY_MATCHES} matches`]
     }
-    if (underway(g, times[m])) return [`Continue: ${g.found.length} found`, m === 'sprint' ? `${countdown(timeLeft(g, times[m]))} left` : `${time} so far`]
+    if (underway(g, times[m])) return [`Continue: ${far}`, rest]
     return [m === 'sprint' ? `${SPRINT_MS / 1000} seconds` : 'Clear the deck', best ? `Best ${result(best)}` : m === 'sprint' ? 'Find all you can' : 'No best time yet']
   }
   return (
