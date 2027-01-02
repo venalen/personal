@@ -2,14 +2,14 @@ import React from 'react'
 import { traits, type Card } from './game.ts'
 import type { Theme } from './themes.ts'
 
-// Drawn in a 60 by 80 box.
+// Drawn in a 60 by 90 box.
 const PATHS = [
-  'M30 4 55 40 30 76 5 40Z',
-  'M30 5a23 23 0 0 1 23 23V52a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z',
-  'M7 16C7 7 16 4 27 4C43 4 54 12 54 25C54 36 42 39 42 48C42 55 53 57 53 64C53 73 44 76 33 76C17 76 6 68 6 55C6 44 18 41 18 32C18 25 7 23 7 16Z',
+  'M30 4 55 45 30 86 5 45Z',
+  'M30 5a23 23 0 0 1 23 23V62a23 23 0 0 1-46 0V28A23 23 0 0 1 30 5Z',
+  'M7 18C7 7.9 16 4.5 27 4.5C43 4.5 54 13.5 54 28.1C54 40.5 42 43.9 42 54C42 61.9 53 64.1 53 72C53 82.1 44 85.5 33 85.5C17 85.5 6 76.5 6 61.9C6 49.5 18 46.1 18 36C18 28.1 7 25.9 7 18Z',
 ]
 // Diagonal lines across the whole box; each shape clips them to itself.
-const HATCH = Array.from({ length: 11 }, (_, i) => `M${i * 14 - 74} 82l84-84`).join('')
+const HATCH = Array.from({ length: 12 }, (_, i) => `M${i * 14 - 84} 92l94-94`).join('')
 const SHAPES = ['diamond', 'oval', 'squiggle']
 const FILLS = ['solid', 'hatched', 'hollow']
 
@@ -31,7 +31,7 @@ export function Symbols({ card }: { card: Card }) {
   return (
     <span className="symbols" style={{ color: `var(--c${color})` }} aria-hidden="true">
       {Array.from({ length: count + 1 }, (_, i) => (
-        <svg key={i} viewBox="0 0 60 80">
+        <svg key={i} viewBox="0 0 60 90">
           {fill === 0 && <path d={path} fill="currentColor" />}
           {fill === 1 && <path d={HATCH} stroke="currentColor" strokeWidth="3.6" clipPath={`url(#inside-${shape})`} />}
           <path d={path} fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" />
