@@ -596,7 +596,7 @@ function Help({ theme, onClose }: { theme: Theme; onClose: () => void }) {
   const id = (...d: number[]) => d.reduce((n, x) => n * 3 + x, 0)
   const row = (cards: number[]) => <div className="row" role="img" aria-label={cards.map(c => describe(c, theme)).join(', ')}>{cards.map(c => <span key={c}><Symbols card={c} /></span>)}</div>
   return (
-    <Sheet title="Rules" onClose={onClose}>
+    <Sheet title="Rules" beside onClose={onClose}>
       <p>Pick three cards that match. Check number, shape, colour and fill one at a time: each must be the same on all three cards, or different on all three.</p>
       {row([id(0, 0, 0, 0), id(1, 0, 1, 0), id(2, 0, 2, 0)])}
       <p><strong>A match.</strong> Shape and fill are the same. Number and colour all differ.</p>

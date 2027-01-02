@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /** A panel over the board. A small one has only its title and its own button.
+    `beside` keeps clear of the clock column instead of centring on the whole screen.
     `hold` ignores taps for a moment, for a panel that appears during fast play. */
-export function Sheet({ title, small, hold, action, onClose, children }: { title: string; small?: boolean; hold?: boolean; action?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, small, beside, hold, action, onClose, children }: { title: string; small?: boolean; beside?: boolean; hold?: boolean; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
   const [held, setHeld] = useState(!!hold)
   useEffect(() => {
     const id = setTimeout(() => setHeld(false), 700)
@@ -13,6 +15,12 @@ export function Sheet({ title, small, hold, action, onClose, children }: { title
     const before = document.activeElement as HTMLElement | null
     panel.current?.focus()
     return () => before?.focus?.()
+  }, [])
+  useEffect(() => {
+    const el = panel.current!
+    const size = new ResizeObserver(() => setScrolls(el.scrollHeight > el.clientHeight))
+    size.observe(el)
+    return () => size.disconnect()
   }, [])
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
@@ -25,8 +33,8 @@ export function Sheet({ title, small, hold, action, onClose, children }: { title
     }
   }
   return (
-    <div className={small ? 'scrim small' : 'scrim'} style={held ? { pointerEvents: 'none' } : undefined} onClick={e => !small && e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
+    <div className={`scrim ${small ? 'small' : ''} ${beside ? 'beside' : ''}`} style={held ? { pointerEvents: 'none' } : undefined} onClick={e => !small && e.target === e.currentTarget && onClose()}>
+      <div className={scrolls ? 'sheet scrolls' : 'sheet'} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
         <header>
           <h2>{title}</h2>
           {action}
