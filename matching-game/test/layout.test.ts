@@ -18,7 +18,7 @@ const screens: Record<string, [number, number, typeof none]> = {
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01
 
 for (const [name, [w, h, insets]] of Object.entries(screens))
-  for (const two of [false, true]) test(`${name}${two ? ', two players' : ''}: cards fit, and every gap is the same`, () => {
+  for (const two of [false, 'across', 'beside'] as const) test(`${name}${two ? `, two players ${two}` : ''}: cards fit, and every gap is the same`, () => {
     for (const count of [12, 15, 18, 21]) {
       const l = layout({ w, h, insets }, count, 0, two)
       const cols = l.mode === 'wide' ? 4 : 3

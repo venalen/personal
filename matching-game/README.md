@@ -1,6 +1,6 @@
 # Matching game
 
-A card-matching game for a folding phone, solo or for two players sitting across from each other, installable to the Home Screen and playable offline. React and TypeScript, no other runtime dependencies.
+A card-matching game for a folding phone, solo or for two players sharing it, installable to the Home Screen and playable offline. React and TypeScript, no other runtime dependencies.
 
     npm install
     npm test            # rules, modes, saves, layout and history

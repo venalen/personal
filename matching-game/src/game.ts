@@ -73,6 +73,8 @@ export const PENALTY = { miss: 3000, hint: 5000 }
 export type Player = 0 | 1
 /** After calling, a player has this long to pick three cards. */
 export const CALL_MS = 5000
+/** What the players decide for themselves. The next game starts with the same. */
+export type Choices = Pick<Duel, 'penalty' | 'beside'>
 /** What a two player game adds. Scores are worked out from it. */
 export type Duel = {
   /** Who found each match in `found`. */
@@ -81,6 +83,8 @@ export type Duel = {
   wrong: [number, number]
   /** Whether each of those costs a point. The players can change it during a game. */
   penalty: boolean
+  /** Sitting side by side. Otherwise they sit across from each other. */
+  beside: boolean
   /** Points each has lost so far. Kept apart from `wrong`, since a score never goes below 0. */
   lost: [number, number]
   /** Whose turn it is to pick. Nobody can pick until someone calls. */
@@ -119,8 +123,8 @@ export type Action =
   | { type: 'expire' }
   /** Ends a call at no cost, for a game put away in the middle of one. */
   | { type: 'release' }
-  /** From now on. Points already lost stay lost. */
-  | { type: 'penalty'; on: boolean }
+  /** The players' choices, from now on. Points already lost stay lost. */
+  | { type: 'choose'; choice: Partial<Choices> }
   | { type: 'new'; game: Game }
 
 export const BOARD_SIZE = 12
@@ -131,7 +135,7 @@ export function newGame(deck: Card[] = shuffle(), mode: Mode = 'classic'): Game 
     deck: deck.slice(BOARD_SIZE), board: deck.slice(0, BOARD_SIZE),
     selected: [], verdict: null, found: [], misses: 0, hints: 0, hinted: [],
     extraDeals: 0, done: false,
-    ...(mode === 'two' && { two: { by: [], wrong: [0, 0], penalty: false, lost: [0, 0], caller: null, since: 0 } satisfies Duel }),
+    ...(mode === 'two' && { two: { by: [], wrong: [0, 0], penalty: false, beside: false, lost: [0, 0], caller: null, since: 0 } satisfies Duel }),
   })
 }
 
@@ -221,8 +225,8 @@ export function play(game: Game, action: Action): Game {
     case 'release':
       if (!game.two || game.verdict || game.two.caller === null) return game
       return { ...game, selected: [], two: { ...game.two, caller: null } }
-    case 'penalty':
-      return game.two ? { ...game, two: { ...game.two, penalty: action.on } } : game
+    case 'choose':
+      return game.two ? { ...game, two: { ...game.two, ...action.choice } } : game
     case 'pick': {
       if (game.two && (game.two.caller === null || game.verdict)) return game
       // A quick tap during the verdict counts toward the next pick.
@@ -248,7 +252,7 @@ export function play(game: Game, action: Action): Game {
 function isDuel({ two: d, found, selected, verdict }: Game) {
   return !!d && d.by.length === found.length && d.by.every(p => p === 0 || p === 1)
     && [d.wrong, d.lost].every(a => a.length === 2 && a.every(n => Number.isInteger(n) && n >= 0))
-    && typeof d.penalty === 'boolean' && Number.isFinite(d.since)
+    && typeof d.penalty === 'boolean' && typeof d.beside === 'boolean' && Number.isFinite(d.since)
     && (d.caller === 0 || d.caller === 1 || d.caller === null && !selected.length && !verdict)
 }
 

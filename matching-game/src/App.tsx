@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { atStake, CALL_MS, callLeft, clashes, DAILY_MATCHES, MODES, newGame, PENALTY, play, scoreOf, shuffle, SPRINT_MS, timeLeft, type Action, type Card, type Game, type Mode, type Player, type Triple } from './game.ts'
+import { atStake, CALL_MS, callLeft, type Choices, clashes, DAILY_MATCHES, MODES, newGame, PENALTY, play, scoreOf, shuffle, SPRINT_MS, timeLeft, type Action, type Card, type Game, type Mode, type Player, type Triple } from './game.ts'
 import { dailyGame, dateOf, dayOf, extend, streakOn } from './daily.ts'
 import { layout, type Insets } from './layout.ts'
 import { store, type Save } from './save.ts'
@@ -64,7 +64,7 @@ export function App({ saved }: { saved: Save }) {
   const tell = (text: string, to: Player | null = null) => { setNote(text); setNoteTo(to) }
   const screen = useScreen()
   const theme = resolveTheme(themeId)
-  const place = layout(screen, game.board.length, mode === 'daily' ? 12 : 0, mode === 'two')
+  const place = layout(screen, game.board.length, mode === 'daily' ? 12 : 0, game.two ? game.two.beside ? 'beside' : 'across' : false)
 
   useLayoutEffect(() => {
     const root = document.documentElement
@@ -150,8 +150,8 @@ export function App({ saved }: { saved: Save }) {
 
   const begin = (m: Mode) => {
     const dealt = m === 'daily' ? dailyGame(today) : newGame(shuffle(), m)
-    // The choice about penalties carries over from the last two player game.
-    const fresh = m === 'two' ? play(dealt, { type: 'penalty', on: games.two.two!.penalty }) : dealt
+    // The players' choices carry over from the last two player game.
+    const fresh = m === 'two' ? play(dealt, { type: 'choose', choice: { penalty: games.two.two!.penalty, beside: games.two.two!.beside } }) : dealt
     seen.current = fresh // the fresh deal is not news
     send([m, { type: 'new', game: fresh }])
     time.current[m] = 0
@@ -200,11 +200,12 @@ export function App({ saved }: { saved: Save }) {
   else if (showTime) stats.push(['Time', clock(times[mode])])
 
   return (
-    <div className={`app ${mode} ${place.mode} at-${place.buttons} ${covered ? 'covered' : ''} ${two && game.done ? 'over' : ''} ${caller === null ? '' : `turn-${caller}`}`} style={space}>
+    <div className={`app ${mode} ${place.mode} at-${place.buttons} ${covered ? 'covered' : ''} ${two && game.done ? 'over' : ''} ${two?.beside ? 'beside' : ''} ${caller === null ? '' : `turn-${caller}`}`} style={space}>
       <SharedDefs />
       {home && <Start {...{ games, times, history, theme, today, players, setPlayers }} streak={streakOn(streak, today)} covered={!!panel} onPlay={open} onOpen={setPanel} />}
       {!home && <h1 className="sr">{NAME}</h1>}
       {!home && <main {...(panel ? { inert: '' } : {})}>
+        {two?.beside && place.mode === 'tall' && <section className="info" aria-label="Progress"><dl><div><dt>In deck</dt><dd>{game.deck.length}</dd></div></dl></section>}
         {two ? ([0, 1] as const).map(p => <Side key={p} player={p} game={game} left={turn} onCall={() => call(p)} />) : <section className="info" aria-label="Progress">
           <dl>{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           {mode === 'daily' ? <FoundList found={game.found} theme={theme} /> : last && <div className="last" role="img" aria-label={`Last match: ${last.map(c => describe(c, theme)).join(', ')}`}>
@@ -228,14 +229,14 @@ export function App({ saved }: { saved: Save }) {
           {!two && <button id="hint" disabled={game.done || game.hinted.length === 3 || mode === 'sprint' && left <= PENALTY.hint} onClick={() => act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint</button>}
         </nav>
       </main>}
-      <p className={note && noteTo !== 1 ? 'note on' : 'note'} role="status">{note}</p>
-      {two && <p className={note && noteTo !== 0 ? 'note far on' : 'note far'} aria-hidden="true">{note}</p>}
+      <p className={note && (noteTo !== 1 || two?.beside) ? 'note on' : 'note'} role="status">{note}</p>
+      {two && !two.beside && <p className={note && noteTo !== 0 ? 'note far on' : 'note far'} aria-hidden="true">{note}</p>}
 
       {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart, goHome, act }} onOpen={setPanel} onClose={() => setPanel(null)} />}
       {panel === 'setup' && two && (
         <Sheet title="Two players" onClose={() => setPanel(null)}>
-          <p>See a match? Tap your hand, then pick the three cards.</p>
-          <Penalty on={two.penalty} act={act} />
+          <p>See a match? Tap your hand first.</p>
+          <Choose two={two} act={act} />
           <button id="begin" className="main" onClick={() => setPanel(null)}>Start</button>
         </Sheet>
       )}
@@ -283,14 +284,15 @@ const winner = (two: NonNullable<Game['two']>): Player | null => {
   return a === b ? null : a > b ? 0 : 1
 }
 
-/** One player's end of the phone. The far one is turned round to face them. */
+/** One player's end of the phone. Across the table, the far one is turned round to
+    face them. Side by side, they have a bottom corner each. */
 function Side({ player, game, left, onCall }: { player: Player; game: Game; left: number; onCall: () => void }) {
   const two = game.two!
   const score = scoreOf(two, player)
   const mine = two.caller === player
   const won = game.done && winner(two) === player
   return (
-    <section className={`side p${player} ${player ? 'far' : 'near'}`} aria-label={PLAYERS[player]}>
+    <section className={`side p${player} ${!player ? 'near' : two.beside ? 'mate' : 'far'}`} aria-label={PLAYERS[player]}>
       <dl>
         <div><dt>{won ? 'Winner' : 'Score'}</dt><dd key={score}>{score}</dd></div>
         <div className="deck"><dt>In deck</dt><dd>{game.deck.length}</dd></div>
@@ -393,7 +395,7 @@ function Start({ games, times, history, theme, today, streak, players, setPlayer
     const best = bestOf(history, m)
     if (m === 'two') return underway(g, times[m])
       ? [`Continue: ${scoreOf(g.two!, 0)} to ${scoreOf(g.two!, 1)}`, `${g.deck.length} in the deck`]
-      : ['Highest score wins', 'Sit face to face']
+      : ['Highest score wins', 'Share the phone']
     if (m === 'daily') {
       const run = streak > 0 ? `${streak}-day streak` : ''
       if (g.day === today && g.done) return [`Solved in ${time}`, run]
@@ -439,11 +441,17 @@ const People = ({ n }: { n: 1 | 2 }) => (
   </svg>
 )
 
-const Penalty = ({ on, act }: { on: boolean; act: (a: Action) => void }) => (
-  <button id="penalty" className="toggle" role="switch" aria-checked={on} onClick={() => act({ type: 'penalty', on: !on })}>
-    <span>Wrong picks lose a point<small>So does running out of time</small></span><i />
-  </button>
-)
+/** What two players decide as a game starts. The menu has the same, to change it later. */
+const Choose = ({ two, act }: { two: Choices; act: (a: Action) => void }) => {
+  const choose = (choice: Partial<Choices>) => act({ type: 'choose', choice })
+  return <>
+    <div className="tabs seats" role="group" aria-label="Where you sit">
+      <button id="across" aria-pressed={!two.beside} onClick={() => choose({ beside: false })}>Face to face</button>
+      <button id="beside" aria-pressed={two.beside} onClick={() => choose({ beside: true })}>Side by side</button>
+    </div>
+    <button id="penalty" className="toggle" role="switch" aria-checked={two.penalty} onClick={() => choose({ penalty: !two.penalty })}>−1 for wrong picks<i /></button>
+  </>
+}
 
 function Themes({ themeId, setThemeId }: { themeId: string; setThemeId: (id: string) => void }) {
   return (
@@ -474,7 +482,7 @@ function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart
       </div>
       <h3>Colours</h3>
       <Themes {...{ themeId, setThemeId }} />
-      {game.two ? <Penalty on={game.two.penalty} act={act} /> : <button id="time" className="toggle" role="switch" aria-checked={showTime} onClick={() => setShowTime(!showTime)}>Show the time<i /></button>}
+      {game.two ? <Choose two={game.two} act={act} /> : <button id="time" className="toggle" role="switch" aria-checked={showTime} onClick={() => setShowTime(!showTime)}>Show the time<i /></button>}
     </Sheet>
   )
 }
@@ -545,7 +553,7 @@ function Help({ theme, onClose }: { theme: Theme; onClose: () => void }) {
       {row([id(1, 1, 0, 0), id(1, 1, 0, 2), id(1, 2, 0, 1)])}
       <p><strong>Not a match.</strong> Two are ovals and one is a squiggle.</p>
       <p><strong>Classic.</strong> Clear the whole deck. If a deal has no match, extra cards are added for you.</p>
-      <p><strong>Two players.</strong> Sit across from each other with the phone flat between you. When you see a match, tap your hand, then pick the three cards within {CALL_MS / 1000} seconds. Each match is a point, and the most points when the cards run out wins. A wrong pick or running out of time ends your turn. You can choose to make it lose a point too, but a score never goes below 0. Sprint and Daily are for one player, or for two working together.</p>
+      <p><strong>Two players.</strong> Sit across from each other with the phone flat between you, or side by side. When you see a match, tap your hand, then pick the three cards within {CALL_MS / 1000} seconds. Each match is a point, and the most points when the cards run out wins. A wrong pick or running out of time ends your turn. You can choose to make either cost a point too, but a score never goes below 0. Sprint and Daily are for one player, or for two working together.</p>
       <p><strong>Sprint.</strong> Find as many matches as you can in {SPRINT_MS / 1000} seconds. A wrong pick takes {PENALTY.miss / 1000} seconds off the clock, and a hint takes {PENALTY.hint / 1000}.</p>
       <p><strong>Daily.</strong> One board a day, the same for everyone. Find the {DAILY_MATCHES} matches hidden in it. The cards stay put, and a card can be in more than one match.</p>
     </Sheet>

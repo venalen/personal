@@ -30,7 +30,7 @@ test('a match scores for the caller and frees the next call', () => {
   const after = settle(won)
   assert.deepEqual([scores(after), after.two!.caller, after.found.length], [[0, 1], null, 1])
 })
-const fine = (g: Game, on = true) => play(g, { type: 'penalty', on })
+const fine = (g: Game, on = true) => play(g, { type: 'choose', choice: { penalty: on } })
 const win = (g: Game, player: Player) => settle(pick(call(g, player), good(g)))
 
 test('a wrong pick only ends the turn, unless the players chose a penalty', () => {
@@ -94,4 +94,11 @@ test('a two player result needs both scores and never counts as a best time', ()
   const f = { id: 'a', at: 1, ms: 5, hints: 0, mode: 'two' as const, scores: [-1, 12] as [number, number] }
   assert.ok(isFinish(f) && !isFinish({ ...f, scores: undefined }) && !isFinish({ ...f, scores: [1] }))
   assert.deepEqual([bestOf([f]), bestOf([f], 'two')], [null, null])
+})
+test('changing seats changes nothing else, and is saved', () => {
+  const g = fine(win(deal(), 1))
+  const moved = play(g, { type: 'choose', choice: { beside: true } })
+  assert.deepEqual(moved, { ...g, two: { ...g.two, beside: true } })
+  const save = parse(null)
+  assert.deepEqual(parse(format({ ...save, games: { ...save.games, two: moved } })).games.two, moved)
 })
