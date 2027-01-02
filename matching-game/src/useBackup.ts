@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { Streak } from './daily.ts'
 import type { Finish } from './history.ts'
 import { BackupError, isPending, loadBackup, restoreGames, sameStreak, signIn, storeBackup, sync, type Backup, type Scores } from './backup.ts'
@@ -7,10 +7,12 @@ const RETRY_MS = [3000, 10_000, 30_000]
 const HOUR = 60 * 60 * 1000
 
 /** Backs up when the game opens, when a game ends or is deleted, and when the
-    connection or the app comes back. */
-export function useBackup({ history, streak, setHistory, setStreak }: {
-  history: Finish[]; streak: Streak; setHistory: Dispatch<SetStateAction<Finish[]>>; setStreak: Dispatch<SetStateAction<Streak>>
+    connection or the app comes back. The server keeps the first copy of a game it
+    gets, so one that can still change is left out: `open` is its ID. */
+export function useBackup({ history: all, open, streak, setHistory, setStreak }: {
+  history: Finish[]; open: string | null; streak: Streak; setHistory: Dispatch<SetStateAction<Finish[]>>; setStreak: Dispatch<SetStateAction<Streak>>
 }) {
+  const history = useMemo(() => all.filter(g => g.id !== open), [all, open])
   const [backup, setBackup] = useState(loadBackup)
   const [failed, setFailed] = useState(false)
   /** What the server had after the last backup since opening. */

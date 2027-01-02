@@ -5,12 +5,16 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react'
     Tapping outside it closes it, unless it's small or `keep` is set because that would lose something typed.
     `tall` is for a panel that can be level with a closed Duo's clock: its close button stops short of it.
     `cap` keeps a long one short. `top` and `foot` stay put with the title, above and below what scrolls.
+    `lift` moves it to the top while someone types, clear of the keyboard.
     `hold` ignores taps for a moment, for a panel that appears during fast play. */
-export function Sheet({ title, small, tall, keep, cap, hold, action, top, foot, onClose, children }: { title: string; small?: boolean; tall?: boolean; keep?: boolean; cap?: 'games' | 'editing' | 'text'; hold?: boolean; action?: ReactNode; top?: ReactNode; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, small, tall, keep, lift, cap, hold, action, top, foot, onClose, children }: { title: string; small?: boolean; tall?: boolean; keep?: boolean; lift?: boolean; cap?: 'games' | 'editing' | 'text'; hold?: boolean; action?: ReactNode; top?: ReactNode; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
   const outside = useRef(false)
   const body = useRef<HTMLDivElement>(null)
   const [scrolls, setScrolls] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const settle = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(settle.current), [])
   const [held, setHeld] = useState(!!hold)
   useEffect(() => {
     const id = setTimeout(() => setHeld(false), 700)
@@ -38,7 +42,10 @@ export function Sheet({ title, small, tall, keep, cap, hold, action, top, foot, 
     }
   }
   return (
-    <div className={`scrim ${small ? 'small' : ''} ${tall ? 'tall-sheet' : ''}`} style={held ? { pointerEvents: 'none' } : undefined}
+    <div className={`scrim ${small ? 'small' : ''} ${tall ? 'tall-sheet' : ''} ${lift && typing ? 'typing' : ''}`} style={held ? { pointerEvents: 'none' } : undefined}
+      onFocus={e => { if (e.target instanceof HTMLInputElement) { clearTimeout(settle.current); setTyping(true) } }}
+      // Waits before moving back, or the tap on a button that ended the typing would miss it.
+      onBlur={() => { clearTimeout(settle.current); settle.current = setTimeout(() => setTyping(false), 300) }}
       // The press has to start outside too, so dragging out of the panel doesn't close it.
       onPointerDown={e => { outside.current = e.target === e.currentTarget }}
       onClick={e => !small && !keep && outside.current && e.target === e.currentTarget && onClose()}>

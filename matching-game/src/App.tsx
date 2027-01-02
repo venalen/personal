@@ -4,7 +4,7 @@ import { dailyGame, dateOf, dayOf, extend, streakOn } from './daily.ts'
 import { layout, type Insets } from './layout.ts'
 import { store, type Save } from './save.ts'
 import { BackupError } from './backup.ts'
-import { bestOf, merge, modeOf, type Finish } from './history.ts'
+import { bestOf, lastNames, merge, modeOf, type Finish } from './history.ts'
 import { playerColors, PLAYERS, resolveTheme, THEMES, type Theme } from './themes.ts'
 import { describe, SharedDefs, Symbols } from './CardFace.tsx'
 import { NAME } from './name.ts'
@@ -57,8 +57,11 @@ export function App({ saved }: { saved: Save }) {
   const [themeId, setThemeId] = useState(saved.theme)
   const [showTime, setShowTime] = useState(saved.showTime)
   const [history, setHistory] = useState(saved.history)
-  const backup = useBackup({ history, streak, setHistory, setStreak })
   const [panel, setPanel] = useState<Panel>(null)
+  /** The ID of the last game finished since opening. */
+  const [ended, setEnded] = useState<string | null>(null)
+  // Its names can change until its panel is closed.
+  const backup = useBackup({ history, open: panel === 'done' && game.two ? ended : null, streak, setHistory, setStreak })
   const [home, setHome] = useState(true)
   const best = bestOf(history, mode)
   const [note, setNote] = useState('')
@@ -136,7 +139,8 @@ export function App({ saved }: { saved: Save }) {
     seen.current = game
     if (before.mode !== game.mode || game.found.length < before.found.length) return
     if (!game.done || before.done) return
-    const finish = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), ms: time.current[mode], hints: game.hints, mode, ...(mode === 'sprint' && { found: game.found.length }), ...(game.two && { scores: [scoreOf(game.two, 0), scoreOf(game.two, 1)] as [number, number] }) }
+    const finish = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), ms: time.current[mode], hints: game.hints, mode, ...(mode === 'sprint' && { found: game.found.length }), ...(game.two && { scores: [scoreOf(game.two, 0), scoreOf(game.two, 1)] as [number, number], names: lastNames(history) }) }
+    setEnded(finish.id)
     setHistory(h => merge(h, [finish]))
     if (!game.day) return setPanel('done')
     setStreak(s => extend(s, game.day!))
@@ -254,15 +258,8 @@ export function App({ saved }: { saved: Save }) {
       {panel === 'history' && <History games={history} start={home ? 'classic' : mode} backup={backup} onBackup={() => setPanel('backup')} onClose={() => setPanel(null)}
         onDelete={ids => { backup.forget(ids); setHistory(h => h.filter(g => !ids.includes(g.id))) }} />}
       {panel === 'backup' && <SignIn onSignIn={backup.signIn} onDone={() => setPanel('history')} onClose={() => setPanel(null)} />}
-      {panel === 'done' && two && (
-        <Sheet title={winner(two) === null ? 'It’s a tie' : `${PLAYERS[winner(two)!]} wins`} hold onClose={() => setPanel(null)}>
-          <Scores scores={[scoreOf(two, 0), scoreOf(two, 1)]} />
-          <dl className="score">
-            {PLAYERS.map((name, p) => <div key={name}><dt>{name}</dt><dd className="detail">{two.lost.some(Boolean) ? `${matches(two.by.filter(x => x === p).length)}, ${two.lost[p]} lost` : plural(two.wrong[p]!, 'wrong pick')}</dd></div>)}
-          </dl>
-          <div className="pair"><button id="done-home" className="plain" onClick={goHome}>Home</button><button id="again" className="main" onClick={restart}>Play again</button></div>
-        </Sheet>
-      )}
+      {panel === 'done' && two && <TwoDone two={two} names={history.find(g => g.id === ended)?.names ?? ['', '']} onHome={goHome} onAgain={restart} onClose={() => setPanel(null)}
+        setNames={names => setHistory(h => h.map(g => g.id === ended ? { ...g, names } : g))} />}
       {panel === 'done' && !two && (
         <Sheet title={{ classic: 'Deck cleared', sprint: 'Sprint finished', daily: 'Daily solved', two: '' }[mode]} hold={mode === 'sprint'} onClose={() => setPanel(null)}>
           <p className="total">{mode === 'sprint' ? <>{game.found.length}<small>{game.found.length === 1 ? 'match' : 'matches'}</small></> : clock(times[mode])}</p>
@@ -323,11 +320,45 @@ const Hand = () => (
   </svg>
 )
 
-const Scores = ({ scores }: { scores: [number, number] }) => (
-  <p className="duel" role="img" aria-label={scores.map((n, p) => `${PLAYERS[p]} ${n}`).join(', ')}>
-    {scores.map((n, p) => <span key={p} className={`p${p}`}>{n}</span>)}
-  </p>
-)
+type Names = NonNullable<Finish['names']>
+const nameOf = (names: Names | undefined, p: Player) => names?.[p].trim() || PLAYERS[p]
+const MAX_NAME = 12
+
+/** Both scores of a past game, with each name underneath if either was given. */
+const Scores = ({ scores, names }: { scores: [number, number]; names?: Names }) => {
+  const named = names?.some(n => n.trim())
+  return (
+    <span className={named ? 'duel named' : 'duel'} role="img" aria-label={([0, 1] as const).map(p => `${nameOf(names, p)} ${scores[p]}`).join(', ')}>
+      {([0, 1] as const).map(p => <span key={p} className={`p${p}`}><i>{scores[p]}</i>{named && <small>{nameOf(names, p)}</small>}</span>)}
+    </span>
+  )
+}
+
+/** The end of a two player game. The names start as the last game's. */
+function TwoDone({ two, names, setNames, onHome, onAgain, onClose }: {
+  two: NonNullable<Game['two']>; names: Names; setNames: (names: Names) => void; onHome: () => void; onAgain: () => void; onClose: () => void
+}) {
+  const won = winner(two)
+  const change = (p: Player, name: string) => setNames(p ? [names[0], name] : [name, names[1]])
+  return (
+    <Sheet title={won === null ? 'It’s a tie' : `${nameOf(names, won)} wins`} hold keep lift onClose={onClose}
+      foot={<div className="pair"><button id="done-home" className="plain" onClick={onHome}>Home</button><button id="again" className="main" onClick={onAgain}>Play again</button></div>}>
+      <form className="columns" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement).blur() }}>
+        {([0, 1] as const).map(p => <div key={p} className={`column p${p}`}>
+          <input id={`name-${p}`} aria-label={`${PLAYERS[p]}’s name`} placeholder="Add name" maxLength={MAX_NAME} autoCapitalize="words" autoComplete="off" autoCorrect="off" spellCheck={false}
+            enterKeyHint="done" value={names[p]} onChange={e => change(p, e.target.value)} onBlur={() => names[p] !== names[p].trim() && change(p, names[p].trim())} />
+          <strong>{scoreOf(two, p)}</strong>
+          <small>{two.lost.some(Boolean) ? `${matches(two.by.filter(x => x === p).length)}, ${two.lost[p]} lost` : plural(two.wrong[p], 'wrong pick')}</small>
+        </div>)}
+        {names[0] && names[1] && <button id="swap" type="button" aria-label="Swap names" onClick={() => setNames([names[1], names[0]])}>
+          <svg viewBox="0 0 24 24"><path d="M5 8.5h13m-4-4 4 4-4 4M19 16H6m4-4-4 4 4 4" /></svg>
+        </button>}
+        {/* With two boxes, Enter needs a submit button to work. */}
+        <button hidden />
+      </form>
+    </Sheet>
+  )
+}
 
 function CardButton({ card, label, box, order, state, shared, onPick }: {
   card: Card; label: string; box: { x: number; y: number; w: number; h: number }; order: number; state: string; /** Two people are touching the screen. */ shared: boolean; onPick: () => void
@@ -569,7 +600,7 @@ function History({ games: every, start, backup, onBackup, onDelete, onClose }: {
           {games.map(g => {
             const row = <>
               <span>{day.format(g.at)}<small>{hour.format(g.at)}{g.hints > 0 && `, ${g.hints} hint${g.hints > 1 ? 's' : ''}`}</small></span>
-              <b>{g === best && <Medal />}{g.scores ? <Scores scores={g.scores} /> : result(g)}</b>
+              <b>{g === best && <Medal />}{g.scores ? <Scores scores={g.scores} names={g.names} /> : result(g)}</b>
             </>
             return <li key={g.id}>{edit
               ? <button className="pick" role="checkbox" aria-checked={picked.includes(g.id)} onClick={() => toggle(g.id)}><Box />{row}</button>

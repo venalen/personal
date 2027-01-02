@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { allMatches, CALL_MS, callLeft, isGame, isMatch, newGame, play, scoreOf, shuffle, type Game, type Player, type Triple } from '../src/game.ts'
 import { format, parse } from '../src/save.ts'
-import { bestOf, isFinish } from '../src/history.ts'
+import { bestOf, isFinish, lastNames } from '../src/history.ts'
 
 const deal = () => newGame(shuffle(), 'two')
 const call = (g: Game, player: Player, at = 0) => play(g, { type: 'call', player, at })
@@ -101,4 +101,14 @@ test('changing seats changes nothing else, and is saved', () => {
   assert.deepEqual(moved, { ...g, two: { ...g.two, beside: true } })
   const save = parse(null)
   assert.deepEqual(parse(format({ ...save, games: { ...save.games, two: moved } })).games.two, moved)
+})
+test('names are optional, and the next game starts with the last ones', () => {
+  const f = { id: 'a', at: 1, ms: 5, hints: 0, mode: 'two' as const, scores: [3, 12] as [number, number] }
+  const named = { ...f, names: ['Sam', ''] as [string, string] }
+  assert.ok(isFinish(f) && isFinish(named))
+  for (const names of [null, 'Sam', ['Sam'], ['Sam', 3]]) assert.ok(!isFinish({ ...f, names }))
+  assert.deepEqual(lastNames([]), ['', ''])
+  assert.deepEqual(lastNames([f, named, { ...f, names: ['Alex', 'Sam'] }]), ['Sam', ''])
+  const save = parse(format({ ...parse(null), history: [named] }))
+  assert.deepEqual(save.history, [named])
 })
