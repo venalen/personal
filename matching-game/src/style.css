@@ -90,16 +90,8 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .games li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 .games small{display:block;font-size:13px}
 .games b{font-size:22px;font-variant-numeric:tabular-nums}
-.start{position:absolute;inset:0;display:grid;place-content:center;grid-template-columns:min(300px,100%);justify-items:center;gap:10px;padding:max(12px,var(--in-t)) max(12px,var(--in-r)) max(12px,var(--in-b)) max(12px,var(--in-l))}
+.start{position:absolute;inset:0;display:grid;place-content:center;grid-template-columns:min(320px,100%);justify-items:center;gap:10px;padding:max(12px,var(--in-t)) max(12px,var(--in-r)) max(12px,var(--in-b)) max(12px,var(--in-l))}
 .start h1{margin:0 0 6px;font-size:38px;line-height:1.1}
-.start .fan{display:flex;margin-bottom:4px}
-.start .fan>span{--size:26px;display:grid;place-items:center;width:62px;height:84px;margin:0 -4px;border-radius:12px;background:var(--card);box-shadow:0 0 0 3px var(--bg),0 5px 10px color-mix(in srgb,#000 22%,transparent)}
-.start .fan>span:first-child{transform:rotate(-9deg) translateY(4px)}
-.start .fan>span:last-child{transform:rotate(9deg) translateY(4px)}
-.start .fan>span:nth-child(2){z-index:1}
-.start>button,.start>.confirm,.start>.more{width:100%}
-.start .main small{display:block;font-size:13px;font-weight:500;line-height:1.2}
-.start .main{min-height:54px}
 .start .more{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px}
 .start .more button{min-height:48px;padding:0 4px;border-radius:16px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px}.confirm p{grid-column:1/-1}
@@ -119,7 +111,7 @@ h2{font-size:28px;line-height:1.1}h3{font-size:16px}
 .glass{--k:.26;--s:.08}.glassy i{--k:.4;--s:.2}
 .glass[style*="color-scheme: dark"]{--k:.1;--s:.025}
 /* Faint light on the glass: a streak, a thin one beside it, and a glow in the far corner. */
-.glass .face,.glass .last>span,.glass .fan>span,.glassy i{border:1px solid rgb(255 255 255/calc(.85*var(--k)));
+.glass .face,.glass .last>span,.glass .modes button,.glassy i{border:1px solid rgb(255 255 255/calc(.85*var(--k)));
 background-origin:border-box;background-image:linear-gradient(118deg,transparent var(--x,10%),rgb(255 255 255/calc(.2*var(--k))) calc(var(--x,10%) + .4%),rgb(255 255 255/calc(.78*var(--s))) calc(var(--x,10%) + 20%),transparent calc(var(--x,10%) + 20.4%),transparent calc(var(--x,10%) + 24%),rgb(255 255 255/calc(.5*var(--s))) calc(var(--x,10%) + 24.4%),rgb(255 255 255/calc(.5*var(--s))) calc(var(--x,10%) + 28%),transparent calc(var(--x,10%) + 28.4%)),radial-gradient(90% 60% at 100% 105%,rgb(255 255 255/calc(.65*var(--s))),transparent 70%);
 box-shadow:inset 1px 1px 1px rgb(255 255 255/calc(.95*var(--k))),inset -1px -1px 1px rgb(255 255 255/calc(.6*var(--k))),inset 0 0 22px rgb(255 255 255/calc(.35*var(--k))),0 6px 18px rgb(16 28 42/.14),0 1px 3px rgb(16 28 42/.1)}
 .glass .card:nth-child(3n+2){--x:16%}.glass .card:nth-child(3n){--x:4%}
@@ -136,3 +128,38 @@ header h2{margin-right:auto}
 .box{flex:none;width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.box path{opacity:0}
 [aria-checked=true]>.box{stroke:var(--bg)}[aria-checked=true]>.box rect{fill:var(--ink);stroke:var(--ink)}[aria-checked=true]>.box path{opacity:1}
 .main.danger,.danger{color:#fff;background:#b3261e}.danger:disabled{opacity:.4}
+
+/* Start page: each mode is a card. Stacked when tall, side by side when wide. */
+.start>div{width:100%}
+.modes{display:grid;gap:10px}
+.modes button{--size:30px;display:grid;grid-template-columns:96px 1fr;align-items:center;gap:12px;min-height:88px;padding:12px 14px;border-radius:18px;background:var(--card);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 22%,transparent);text-align:left}
+.modes .symbols{--size:24px;justify-content:center}
+.modes strong,.modes small{display:block;line-height:1.3}.modes strong{font-size:20px}.modes small{font-size:14px}
+.modes button{color:var(--card-ink)}
+@media(orientation:landscape){
+.start{grid-template-columns:min(600px,100%);gap:16px}
+.modes{grid-template-columns:repeat(3,1fr);gap:12px}
+.modes button{grid-template-columns:1fr;justify-items:center;text-align:center;padding:20px 8px 14px}
+.modes .symbols{--size:30px}
+.start .more{width:min(100%,320px)}
+}
+@media(orientation:landscape) and (min-width:800px){.start{grid-template-columns:min(690px,100%)}.modes button{padding:34px 10px 22px;gap:20px}.modes .symbols{--size:42px}.modes strong{font-size:24px}.modes small{font-size:15px}.start h1{font-size:48px}}
+.three{grid-template-columns:1fr 1.35fr 1fr}.three .plain{padding:0 4px;font-size:14px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:14px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.tabs button{min-height:44px;border-radius:11px;font-weight:600}.tabs [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+.score small{font-size:14px;font-weight:500;margin-left:8px}
+/* A daily board keeps its cards, so a match hops instead of leaving. */
+.daily .match .face{animation:hop .38s}
+@keyframes hop{45%{transform:translateY(-3px) scale(1.07)}}
+.finds{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px;width:206px}
+.finds li{display:flex;gap:2px}
+.finds span{--size:4.5px}
+.finds li>span{display:grid;place-items:center;width:20px;height:15px;border-radius:4px;background:var(--card)}
+.finds li>span:empty{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.finds .symbols{gap:1px}
+.wide .finds{width:auto;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:8px}
+@media(min-width:800px){.wide .finds li{gap:3px}.wide .finds li>span{width:27px;height:21px;--size:6px}.wide .finds span{--size:6px}}
+.tall .finds{width:242px}.tall .finds li>span{width:23px;height:17px}.tall .finds span{--size:5px}
+.finds path{stroke-width:8}
+@media(orientation:landscape) and (min-width:800px){.start{padding-left:max(12px,var(--in-l),var(--in-r));padding-right:max(12px,var(--in-l),var(--in-r))}}
+.total small{font-size:20px;margin-left:8px}

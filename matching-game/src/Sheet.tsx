@@ -1,8 +1,14 @@
-import React, { useEffect, useRef, type ReactNode } from 'react'
+import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 
-/** A panel over the board. A small one has only its title and its own button. */
-export function Sheet({ title, small, action, onClose, children }: { title: string; small?: boolean; action?: ReactNode; onClose: () => void; children: ReactNode }) {
+/** A panel over the board. A small one has only its title and its own button.
+    `hold` ignores taps for a moment, for a panel that appears during fast play. */
+export function Sheet({ title, small, hold, action, onClose, children }: { title: string; small?: boolean; hold?: boolean; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
+  const [held, setHeld] = useState(!!hold)
+  useEffect(() => {
+    const id = setTimeout(() => setHeld(false), 700)
+    return () => clearTimeout(id)
+  }, [])
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     panel.current?.focus()
@@ -19,7 +25,7 @@ export function Sheet({ title, small, action, onClose, children }: { title: stri
     }
   }
   return (
-    <div className={small ? 'scrim small' : 'scrim'} onClick={e => !small && e.target === e.currentTarget && onClose()}>
+    <div className={small ? 'scrim small' : 'scrim'} style={held ? { pointerEvents: 'none' } : undefined} onClick={e => !small && e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
         <header>
           <h2>{title}</h2>

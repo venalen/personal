@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { clashes, play, shuffle, type Card, type Triple } from './game.ts'
+import { clashes, DAILY_MATCHES, MODES, newGame, PENALTY, play, shuffle, SPRINT_MS, timeLeft, type Action, type Card, type Game, type Mode, type Triple } from './game.ts'
+import { dailyGame, dateOf, dayOf, extend, streakOn } from './daily.ts'
 import { layout, type Insets } from './layout.ts'
 import { store, type Save } from './save.ts'
-import { bestOf, merge, type Finish } from './history.ts'
+import { bestOf, merge, modeOf, type Finish } from './history.ts'
 import { resolveTheme, THEMES, type Theme } from './themes.ts'
 import { describe, SharedDefs, Symbols } from './CardFace.tsx'
 import { NAME } from './name.ts'
@@ -16,17 +17,44 @@ const clock = (ms: number) => {
 }
 const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 
+const NAMES: Record<Mode, string> = { classic: 'Classic', sprint: 'Sprint', daily: 'Daily' }
+const underway = (game: Game, ms: number) => !game.done && (ms > 0 || game.found.length > 0)
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
+const matches = (n: number) => plural(n, 'match', 'matches')
+/** What a finished game is judged on. */
+const result = (f: Finish) => modeOf(f) === 'sprint' ? matches(f.found!) : clock(f.ms)
+/** Rounded up, so it reads 0:00 only when time is up. */
+const countdown = (ms: number) => clock(Math.ceil(ms / 1000) * 1000)
+
+/** Today's date, kept current past midnight and after the phone sleeps. */
+function useToday() {
+  const [today, setToday] = useState(() => dayOf())
+  useEffect(() => {
+    const check = () => setToday(dayOf())
+    const id = setInterval(check, 15000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
+  }, [])
+  return today
+}
+
 type Panel = 'menu' | 'pause' | 'help' | 'history' | 'colours' | 'done' | null
 
 export function App({ saved }: { saved: Save }) {
-  const [game, act] = useReducer(play, saved.game)
-  const [elapsed, setElapsed] = useState(saved.elapsed)
+  const [mode, setMode] = useState<Mode>('classic')
+  const [games, send] = useReducer((all: Save['games'], [m, action]: [Mode, Action]) => ({ ...all, [m]: play(all[m], action) }), saved.games)
+  const [times, setTimes] = useState(saved.times)
+  const [streak, setStreak] = useState(saved.streak)
+  const game = games[mode]
+  const act = (action: Action) => send([mode, action])
+  const left = timeLeft(game, times[mode])
+  const today = useToday()
   const [themeId, setThemeId] = useState(saved.theme)
   const [showTime, setShowTime] = useState(saved.showTime)
   const [history, setHistory] = useState(saved.history)
   const [panel, setPanel] = useState<Panel>(null)
   const [home, setHome] = useState(true)
-  const best = bestOf(history)
+  const best = bestOf(history, mode)
   const [note, setNote] = useState('')
   const screen = useScreen()
   const theme = resolveTheme(themeId)
@@ -38,55 +66,62 @@ export function App({ saved }: { saved: Save }) {
     root.style.setProperty('--scene', theme.scene ?? 'none')
     root.style.colorScheme = theme.dark ? 'dark' : 'light'
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme.bg)
-    for (const [name, value] of Object.entries({ bg: theme.bg, ink: theme.ink, ring: theme.ring ?? theme.ink, card: theme.card, sheet: theme.sheet, c0: theme.colors[0], c1: theme.colors[1], c2: theme.colors[2] }))
+    for (const [name, value] of Object.entries({ bg: theme.bg, ink: theme.ink, ring: theme.ring ?? theme.ink, 'card-ink': theme.cardInk ?? theme.ink, card: theme.card, sheet: theme.sheet, c0: theme.colors[0], c1: theme.colors[1], c2: theme.colors[2] }))
       root.style.setProperty(`--${name}`, value)
   }, [theme])
 
   useEffect(() => {
-    store({ game, elapsed, theme: themeId, showTime, history })
-  }, [game, elapsed, themeId, showTime, history])
+    store({ games, times, streak, theme: themeId, showTime, history })
+  }, [games, times, streak, themeId, showTime, history])
 
   // Time only runs while the board is in view. The ref has the exact total;
   // leaving the board adds the last part-second before a finish is recorded.
-  const time = useRef(saved.elapsed)
+  const time = useRef({ ...saved.times })
   useEffect(() => {
     if (home || panel || game.done) return
     let last = performance.now()
     const advance = () => {
       const now = performance.now()
-      if (!document.hidden) time.current += Math.min(now - last, 2000)
+      if (!document.hidden) time.current[mode] += Math.min(now - last, 2000)
       last = now
-      setElapsed(time.current)
+      setTimes({ ...time.current })
     }
-    const id = setInterval(advance, 1000)
+    const id = setInterval(advance, mode === 'sprint' ? 100 : 1000)
     return () => { clearInterval(id); advance() }
-  }, [home, panel, game.done])
+  }, [home, panel, mode, game.done])
+
+  useEffect(() => {
+    if (mode !== 'sprint' || home || game.done) return
+    if (left === 0) return act({ type: 'timeUp' })
+    // Leaving the app pauses a sprint, so coming back does not cost time.
+    const away = () => { if (document.hidden) setPanel(p => p ?? 'pause') }
+    document.addEventListener('visibilitychange', away)
+    return () => document.removeEventListener('visibilitychange', away)
+  }, [mode, home, game.done, left === 0])
 
   useEffect(() => {
     if (!game.verdict) return
     if (game.verdict === 'miss') {
       const why = clashes(game.selected as Triple).map(t => WORDS[t])
-      setNote(`No match: check ${list(why)}`)
+      setNote(`${mode === 'sprint' ? `−${PENALTY.miss / 1000} seconds. Check` : 'No match: check'} ${list(why)}`)
     }
-    const id = setTimeout(() => act({ type: 'settle' }), game.verdict === 'match' ? 380 : 1100)
+    if (game.verdict === 'repeat') setNote('You already found that one')
+    const id = setTimeout(() => act({ type: 'settle' }), game.verdict === 'match' ? 380 : game.verdict === 'repeat' ? 700 : 1100)
     return () => clearTimeout(id)
-  }, [game.verdict, game.selected])
+  }, [mode, game.verdict, game.selected])
 
-  const deals = useRef(game.extraDeals)
+  // Compared with the last look at the same game, so switching games is not news.
+  const seen = useRef(game)
   useEffect(() => {
-    if (game.extraDeals > deals.current) setNote('No match left, so 3 more cards were dealt')
-    deals.current = game.extraDeals
-  }, [game.extraDeals])
-
-  const wasDone = useRef(game.done)
-  useEffect(() => {
-    if (game.done && !wasDone.current) {
-      setPanel('done')
-      const finish = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), ms: time.current, hints: game.hints }
-      setHistory(h => merge(h, [finish]))
-    }
-    wasDone.current = game.done
-  }, [game.done])
+    const before = seen.current
+    seen.current = game
+    if (before.mode !== game.mode || game.found.length < before.found.length) return
+    if (!game.done || before.done) return
+    setPanel('done')
+    const finish = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), ms: time.current[mode], hints: game.hints, mode, ...(mode === 'sprint' && { found: game.found.length }) }
+    setHistory(h => merge(h, [finish]))
+    if (game.day) setStreak(s => extend(s, game.day!))
+  }, [game])
 
   useEffect(() => {
     if (!note) return
@@ -94,14 +129,28 @@ export function App({ saved }: { saved: Save }) {
     return () => clearTimeout(id)
   }, [note])
 
-  const restart = () => {
-    deals.current = Infinity // the fresh deal is not news
-    act({ type: 'new', deck: shuffle() })
-    time.current = 0
-    setElapsed(0)
+  const begin = (m: Mode) => {
+    const fresh = m === 'daily' ? dailyGame(today) : newGame(shuffle(), m)
+    seen.current = fresh // the fresh deal is not news
+    send([m, { type: 'new', game: fresh }])
+    time.current[m] = 0
+    setTimes({ ...time.current })
+    enter(m)
+  }
+  const enter = (m: Mode) => {
+    setMode(m)
     setNote('')
     setPanel(null)
     setHome(false)
+  }
+  const restart = () => begin(mode)
+  const goHome = () => { setNote(''); setPanel(null); setHome(true) }
+  /** From the start page: carry on with that mode's game, or deal a new one. */
+  const open = (m: Mode) => {
+    const g = games[m]
+    if (m === 'daily' ? g.day !== today : !underway(g, times[m])) return begin(m)
+    enter(m)
+    if (g.done) setPanel('done')
   }
 
   const px = (name: string, { left, right, top, bottom }: Insets) =>
@@ -112,18 +161,21 @@ export function App({ saved }: { saved: Save }) {
   const covered = panel !== null && !game.done
 
   const last = game.found.at(-1)
-  const stats: [string, string | number][] = [['Found', game.found.length], ['In deck', game.deck.length]]
-  if (showTime) stats.push(['Time', clock(elapsed)])
+  const stats: [string, string | number][] = [['Found', mode === 'daily' ? `${game.found.length}/${DAILY_MATCHES}` : game.found.length]]
+  if (mode === 'classic') stats.push(['In deck', game.deck.length])
+  // A countdown has to be seen, whatever the setting.
+  if (mode === 'sprint') stats.push(['Left', countdown(left)])
+  else if (showTime) stats.push(['Time', clock(times[mode])])
 
   return (
-    <div className={`app ${place.mode} at-${place.buttons} ${covered ? 'covered' : ''}`} style={space}>
+    <div className={`app ${mode} ${place.mode} at-${place.buttons} ${covered ? 'covered' : ''}`} style={space}>
       <SharedDefs />
-      {home && <Start {...{ game, elapsed, theme, restart }} covered={!!panel} onContinue={() => setHome(false)} onOpen={setPanel} />}
+      {home && <Start {...{ games, times, history, theme, today }} streak={streakOn(streak, today)} covered={!!panel} onPlay={open} onOpen={setPanel} />}
       {!home && <h1 className="sr">{NAME}</h1>}
       {!home && <main {...(panel ? { inert: '' } : {})}>
         <section className="info" aria-label="Progress">
           <dl>{stats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          {last && <div className="last" role="img" aria-label={`Last match: ${last.map(c => describe(c, theme)).join(', ')}`}>
+          {mode === 'daily' ? <FoundList found={game.found} theme={theme} /> : last && <div className="last" role="img" aria-label={`Last match: ${last.map(c => describe(c, theme)).join(', ')}`}>
             {last.map(c => <span key={c}><Symbols card={c} /></span>)}
           </div>}
         </section>
@@ -141,12 +193,12 @@ export function App({ saved }: { saved: Save }) {
         <nav aria-label="Game">
           <button id="pause" disabled={game.done} onClick={() => setPanel('pause')}><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" /></svg>Pause</button>
           <button id="menu" onClick={() => setPanel('menu')}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>
-          <button id="hint" disabled={game.done || game.hinted.length === 3} onClick={() => act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint</button>
+          <button id="hint" disabled={game.done || game.hinted.length === 3 || mode === 'sprint' && left <= PENALTY.hint} onClick={() => act({ type: 'hint' })}><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6.5a6 6 0 0 1 12 0C18 12 15 13 15 15Z" /></svg>Hint</button>
         </nav>
       </main>}
       <p className={note ? 'note on' : 'note'} role="status">{note}</p>
 
-      {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart }} onOpen={setPanel} onClose={() => setPanel(null)} />}
+      {panel === 'menu' && <Menu {...{ game, theme, themeId, setThemeId, showTime, setShowTime, restart, goHome }} onOpen={setPanel} onClose={() => setPanel(null)} />}
       {panel === 'pause' && (
         <Sheet title="Paused" small onClose={() => setPanel(null)}>
           <button id="resume" className="main" onClick={() => setPanel(null)}>Resume</button>
@@ -154,17 +206,23 @@ export function App({ saved }: { saved: Save }) {
       )}
       {panel === 'help' && <Help theme={theme} onClose={() => setPanel(null)} />}
       {panel === 'colours' && <Sheet title="Colours" onClose={() => setPanel(null)}><Themes {...{ themeId, setThemeId }} /></Sheet>}
-      {panel === 'history' && <History games={history} best={best} onChange={setHistory} onClose={() => setPanel(null)} />}
+      {panel === 'history' && <History games={history} start={home ? 'classic' : mode} onChange={setHistory} onClose={() => setPanel(null)} />}
       {panel === 'done' && (
-        <Sheet title="Deck cleared" onClose={() => setPanel(null)}>
-          <p className="total">{clock(elapsed)}</p>
+        <Sheet title={{ classic: 'Deck cleared', sprint: 'Sprint finished', daily: 'Daily solved' }[mode]} hold={mode === 'sprint'} onClose={() => setPanel(null)}>
+          <p className="total">{mode === 'sprint' ? <>{game.found.length}<small>{game.found.length === 1 ? 'match' : 'matches'}</small></> : clock(times[mode])}</p>
           <dl className="score">
-            <div><dt>Best without hints</dt><dd>{best ? clock(best.ms) : 'None yet'}</dd></div>
-            <div><dt>Matches</dt><dd>{game.found.length}</dd></div>
-            <div><dt>Wrong picks</dt><dd>{game.misses}</dd></div>
-            <div><dt>Hints</dt><dd>{game.hints}</dd></div>
+            {mode === 'daily'
+              ? <div><dt>Streak</dt><dd>{plural(streakOn(streak, today), 'day')}</dd></div>
+              : <div><dt>{mode === 'sprint' ? 'Best sprint' : 'Best without hints'}</dt><dd>{best ? result(best) : 'None yet'}</dd></div>}
+            {mode === 'classic' && <div><dt>Matches</dt><dd>{game.found.length}</dd></div>}
+            {(['misses', 'hints'] as const).map(k => {
+              const cost = game[k] * PENALTY[k === 'hints' ? 'hint' : 'miss'] / 1000
+              return <div key={k}><dt>{k === 'hints' ? 'Hints' : 'Wrong picks'}</dt><dd>{game[k]}{mode === 'sprint' && cost > 0 && <small>{'−'}{cost} s</small>}</dd></div>
+            })}
           </dl>
-          <button id="again" className="main" onClick={restart}>Play again</button>
+          {mode === 'daily'
+            ? <button id="done-home" className="main" onClick={goHome}>Home</button>
+            : <div className="pair"><button id="done-home" className="plain" onClick={goHome}>Home</button><button id="again" className="main" onClick={restart}>Play again</button></div>}
         </Sheet>
       )}
     </div>
@@ -188,7 +246,7 @@ function CardButton({ card, label, box, order, state, onPick }: {
 }
 
 /** Asks first when it would throw away matches already found. */
-function NewGame({ game, restart, main }: { game: Save['game']; restart: () => void; main?: boolean }) {
+function NewGame({ game, restart, main }: { game: Game; restart: () => void; main?: boolean }) {
   const [sure, setSure] = useState(false)
   const underway = game.found.length > 0 && !game.done
   return sure
@@ -196,19 +254,48 @@ function NewGame({ game, restart, main }: { game: Save['game']; restart: () => v
     : <button id="new" className={main ? 'main' : 'plain'} onClick={() => underway ? setSure(true) : restart()}>New game</button>
 }
 
+/** The daily board's matches so far, with an empty place for each one left. */
+function FoundList({ found, theme }: { found: Triple[]; theme: Theme }) {
+  return (
+    <ol className="finds" aria-label="Matches found">
+      {Array.from({ length: DAILY_MATCHES }, (_, i) => {
+        const t = found[i]
+        return <li key={i} aria-label={t ? t.map(c => describe(c, theme)).join(', ') : 'Not found yet'}>{(t ?? [0, 1, 2]).map(c => <span key={c}>{t && <Symbols card={c} />}</span>)}</li>
+      })}
+    </ol>
+  )
+}
+
 /** Shown each time the game is opened. The clock does not run here. */
-function Start({ game, elapsed, theme, covered, restart, onContinue, onOpen }: {
-  game: Save['game']; elapsed: number; theme: Theme; covered: boolean
-  restart: () => void; onContinue: () => void; onOpen: (p: Panel) => void
+function Start({ games, times, history, theme, today, streak, covered, onPlay, onOpen }: {
+  games: Save['games']; times: Save['times']; history: Finish[]; theme: Theme; today: string; streak: number; covered: boolean
+  onPlay: (m: Mode) => void; onOpen: (p: Panel) => void
 }) {
-  const underway = !game.done && (elapsed > 0 || game.found.length > 0)
-  const found = game.found.length
+  const status = (m: Mode): [string, string] => {
+    const g = games[m]
+    const time = clock(times[m])
+    const best = bestOf(history, m)
+    if (m === 'daily') {
+      const run = streak > 0 ? `${streak}-day streak` : ''
+      if (g.day === today && g.done) return [`Solved in ${time}`, run]
+      if (g.day === today && underway(g, times[m])) return [`Continue: ${g.found.length} of ${DAILY_MATCHES}`, run]
+      return [dayShort.format(dateOf(today)), run || `Find all ${DAILY_MATCHES} matches`]
+    }
+    if (underway(g, times[m])) return [`Continue: ${g.found.length} found`, m === 'sprint' ? `${countdown(timeLeft(g, times[m]))} left` : `${time} so far`]
+    return [m === 'sprint' ? `${SPRINT_MS / 1000} seconds` : 'Clear the deck', best ? `Best ${result(best)}` : m === 'sprint' ? 'Find all you can' : 'No best time yet']
+  }
   return (
     <section className="start" aria-label="Start" {...(covered ? { inert: '' } : {})}>
-      <div className="fan" role="img" aria-label={[0, 13, 26].map(c => describe(c, theme)).join(', ')}>{[0, 13, 26].map(c => <span key={c}><Symbols card={c} /></span>)}</div>
       <h1>{NAME}</h1>
-      {underway && <button id="continue" className="main" onClick={onContinue}>Continue<small>{clock(elapsed)}, {found} {found === 1 ? 'match' : 'matches'} found</small></button>}
-      <NewGame game={game} restart={restart} main={!underway} />
+      <div className="modes">
+        {MODES.map((m, i) => {
+          const [one, two] = status(m)
+          return <button key={m} id={`play-${m}`} onClick={() => onPlay(m)}>
+            <Symbols card={[0, 40, 80][i]!} />
+            <span><strong>{NAMES[m]}</strong><small>{one}</small><small>{two}</small></span>
+          </button>
+        })}
+      </div>
       <div className="more">
         <button id="start-history" onClick={() => onOpen('history')}>Past games</button>
         <button id="start-help" onClick={() => onOpen('help')}>Rules</button>
@@ -233,14 +320,15 @@ function Themes({ themeId, setThemeId }: { themeId: string; setThemeId: (id: str
   )
 }
 
-function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart, onOpen, onClose }: {
-  game: Save['game']; theme: Theme; themeId: string; setThemeId: (id: string) => void
-  showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; onOpen: (p: Panel) => void; onClose: () => void
+function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart, goHome, onOpen, onClose }: {
+  game: Game; theme: Theme; themeId: string; setThemeId: (id: string) => void
+  showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; goHome: () => void; onOpen: (p: Panel) => void; onClose: () => void
 }) {
   return (
     <Sheet title={NAME} onClose={onClose}>
-      <NewGame game={game} restart={restart} main />
-      <div className="pair">
+      {game.mode !== 'daily' && <NewGame game={game} restart={restart} main />}
+      <div className="pair three">
+        <button id="home" className="plain" onClick={goHome}>Home</button>
         <button id="history" className="plain" onClick={() => onOpen('history')}>Past games</button>
         <button id="help" className="plain" onClick={() => onOpen('help')}>Rules</button>
       </div>
@@ -252,30 +340,37 @@ function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart
 }
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+const dayShort = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
-function History({ games, best, onChange, onClose }: { games: Finish[]; best: Finish | null; onChange: (games: Finish[]) => void; onClose: () => void }) {
+function History({ games: every, start, onChange, onClose }: { games: Finish[]; start: Mode; onChange: (games: Finish[]) => void; onClose: () => void }) {
+  const [mode, setMode] = useState(start)
+  const games = every.filter(g => modeOf(g) === mode)
+  const best = bestOf(every, mode)
   const [editing, setEditing] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const all = picked.length === games.length
   const edit = editing && games.length > 0
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id])
   const remove = () => {
-    onChange(games.filter(g => !picked.includes(g.id)))
+    onChange(every.filter(g => !picked.includes(g.id)))
     setPicked([])
     setEditing(false)
   }
   return (
     <Sheet title="Past games" onClose={onClose}
       action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}>
-      {best && <p>Best without hints: <strong>{clock(best.ms)}</strong></p>}
-      {games.length === 0 ? <p>Each game you finish will be listed here with its time.</p> : (
+      <div className="tabs" role="group" aria-label="Mode">
+        {MODES.map(m => <button key={m} id={`past-${m}`} aria-pressed={m === mode} onClick={() => { setMode(m); setEditing(false); setPicked([]) }}>{NAMES[m]}</button>)}
+      </div>
+      {best && <p>{mode === 'sprint' ? 'Best sprint' : 'Best without hints'}: <strong>{result(best)}</strong></p>}
+      {games.length === 0 ? <p>Each {mode === 'classic' ? 'game' : mode} you finish will be listed here with its {mode === 'sprint' ? 'matches' : 'time'}.</p> : (
         <ol className="games">
           {edit && <li><button id="pick-all" className="pick" role="checkbox" aria-checked={all} onClick={() => setPicked(all ? [] : games.map(g => g.id))}><Box />Select all</button></li>}
           {games.map(g => {
             const row = <>
               <span>{day.format(g.at)}<small>{hour.format(g.at)}{g.hints > 0 && `, ${g.hints} hint${g.hints > 1 ? 's' : ''}`}</small></span>
-              <b>{g === best && <Medal />}{clock(g.ms)}</b>
+              <b>{g === best && <Medal />}{result(g)}</b>
             </>
             return <li key={g.id}>{edit
               ? <button className="pick" role="checkbox" aria-checked={picked.includes(g.id)} onClick={() => toggle(g.id)}><Box />{row}</button>
@@ -291,7 +386,7 @@ function History({ games, best, onChange, onClose }: { games: Finish[]; best: Fi
 const Box = () => <svg className="box" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" /><path d="m6.5 12.5 4 4 7-8.5" /></svg>
 
 const Medal = () => (
-  <svg className="medal" viewBox="0 0 24 24" role="img" aria-label="Best time">
+  <svg className="medal" viewBox="0 0 24 24" role="img" aria-label="Best">
     <path d="M5 1h5l3.5 8h-5z" fill="#c2412f" /><path d="M19 1h-5l-3.5 8h5z" fill="#e2604b" />
     <circle cx="12" cy="15.5" r="7" fill="#f2b632" stroke="#9a6a08" strokeWidth="1.4" />
     <path d="m12 11.4 1.25 2.6 2.85.38-2.08 1.98.52 2.84L12 17.8l-2.54 1.4.52-2.84-2.08-1.98 2.85-.38z" fill="#9a6a08" />
@@ -309,7 +404,9 @@ function Help({ theme, onClose }: { theme: Theme; onClose: () => void }) {
       <p><strong>A match.</strong> Shape and fill are the same. Number and colour all differ.</p>
       {row([id(1, 1, 0, 0), id(1, 1, 0, 2), id(1, 2, 0, 1)])}
       <p><strong>Not a match.</strong> Two are ovals and one is a squiggle.</p>
-      <p>There is always a match on the board. If a deal has none, extra cards are added for you.</p>
+      <p><strong>Classic.</strong> Clear the whole deck. If a deal has no match, extra cards are added for you.</p>
+      <p><strong>Sprint.</strong> Find as many matches as you can in {SPRINT_MS / 1000} seconds. A wrong pick takes {PENALTY.miss / 1000} seconds off the clock, and a hint takes {PENALTY.hint / 1000}.</p>
+      <p><strong>Daily.</strong> One board a day, the same for everyone. Find the {DAILY_MATCHES} matches hidden in it. The cards stay put, and a card can be in more than one match.</p>
     </Sheet>
   )
 }
