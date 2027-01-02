@@ -22,7 +22,7 @@ Needs Node 22.18 or later, which runs the TypeScript files directly.
 
 ## Hosting
 
-GitHub Pages serves the game at https://venalen.github.io/personal/. `.github/workflows/matching-game.yml` publishes it whenever a change to this folder reaches `master`. The repository's Pages source has to be set to GitHub Actions (Settings > Pages).
+GitHub Pages serves the game at https://venalen.github.io/personal/matching-game/. `.github/workflows/pages.yml` publishes it, with the rest of `site/`, whenever a change to this folder reaches `master`. The repository's Pages source has to be set to GitHub Actions (Settings > Pages).
 
 `dist/` is plain files with relative paths, so any other static HTTPS host works too.
 

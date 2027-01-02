@@ -1,12 +1,13 @@
-# Tests the game on pull requests, and publishes it to GitHub Pages from master.
-name: Matching game
+# Tests everything hosted on GitHub Pages on pull requests, and publishes it from
+# master. site/README.md says how to add a project.
+name: Pages
 
 on:
   push:
     branches: [master]
-    paths: ['matching-game/**', '.github/workflows/matching-game.yml']
+    paths: ['site/**', 'matching-game/**', '.github/workflows/pages.yml']
   pull_request:
-    paths: ['matching-game/**', '.github/workflows/matching-game.yml']
+    paths: ['site/**', 'matching-game/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,10 +28,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Put the site together
+        working-directory: .
+        run: |
+          mkdir _site
+          cp site/index.html site/sw.js _site/
+          cp -r matching-game/dist _site/matching-game
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/master'
         with:
-          path: matching-game/dist
+          path: _site
 
   deploy:
     if: github.ref == 'refs/heads/master'
