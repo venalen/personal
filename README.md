@@ -19,6 +19,10 @@ Config/rc files for alacritty, tmux, (n)vim, zsh
 7. zprezto for zsh things: https://github.com/sorin-ionescu/prezto
 8. PlugInstall for vim things: https://github.com/junegunn/vim-plug
 	- ln -s ~/github.com/venalen/personal/nvim/init.vim ~/.config/nvim/init.vim
+	- ln -s ~/github.com/venalen/personal/nvim/autoload ~/.config/nvim/autoload
+	- Python provider for jedi-vim completion:
+		- python3 -m venv ~/.local/share/nvim/venv
+		- ~/.local/share/nvim/venv/bin/pip install pynvim
 9. Update zpreztorc:
 	zstyle ':prezto:load' pmodule \
   'environment' \

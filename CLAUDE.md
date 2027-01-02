@@ -66,8 +66,7 @@ Key patterns in `nvim/init.vim`:
 - `<leader>gd` — DiffviewOpen, `<leader>gm` — diff vs main, `<leader>gp` — PR review (merge-base), `<leader>gh` — file history, `<leader>gq` — close diffview
 - `<leader>cp/cs/cc/cg` — copy path variants to clipboard
 - `<leader>sv` — reload vimrc
-- `<C-m>/<C-n>` — comment/uncomment line
-- `<C-o>` — accept Copilot suggestion
+- `<C-m>/<C-n>` — toggle comment (built-in `gcc`/`gc`)
 - `<C-p>` — markdown preview toggle
 
 ## Smoke Tests (manual)

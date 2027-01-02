@@ -26,7 +26,6 @@ Plug 'pangloss/vim-javascript'
 Plug 'plasticboy/vim-markdown'
 Plug 'honza/dockerfile.vim'
 Plug 'leafgarland/typescript-vim'
-Plug 'github/copilot.vim'
 Plug 'davidhalter/jedi-vim'
 Plug 'dense-analysis/ale'
 " file tree
@@ -36,9 +35,6 @@ Plug 'tpope/vim-fugitive'
 Plug 'airblade/vim-gitgutter'
 Plug 'nvim-lua/plenary.nvim'
 Plug 'sindrets/diffview.nvim'
-
-" comments
-Plug 'sudar/comments.vim'
 
 " markdown
 Plug 'iamcco/markdown-preview.nvim', { 'do': 'cd app && npx --yes yarn install' }
@@ -180,8 +176,9 @@ let g:airline_theme='bubblegum'
 
 syntax on
 
-"python3 provider
-let g:python3_host_prog = '/opt/homebrew/bin/python3.13'
+" python3 provider (jedi-vim needs it). Dedicated venv so brew upgrades don't
+" break it, see README for setup
+let g:python3_host_prog = expand('~/.local/share/nvim/venv/bin/python')
 
 
 let $BAT_THEME = "base16"
@@ -218,16 +215,11 @@ tv.setup({
 })
 EOF
 
-" comments
-let g:comments_map_keys = 0
-" key-mappings for comment line in normal mode
-noremap  <silent> <C-m> :call CommentLine()<CR>
-" key-mappings for range comment lines in visual <Shift-V> mode
-vnoremap <silent> <C-m> :call RangeCommentLine()<CR>
-" key-mappings for un-comment line in normal mode
-noremap  <silent> <C-n> :call UnCommentLine()<CR>
-" key-mappings for range un-comment lines in visual <Shift-V> mode
-vnoremap <silent> <C-n> :call RangeUnCommentLine()<CR>
+" comments: toggle with neovim's built-in gc (0.10+). Needs recursive maps
+nmap <silent> <C-m> gcc
+xmap <silent> <C-m> gc
+nmap <silent> <C-n> gcc
+xmap <silent> <C-n> gc
 
 " easymotion
 map <leader> <Plug>(easymotion-prefix)
@@ -284,11 +276,6 @@ let g:ale_fixers = {
 nmap <leader>x <Plug>(ale_fix)
 "let g:ale_lint_on_save = 1
 "let g:ale_lint_on_text_changed = 'always'
-
-
-" for copilot
-imap <silent><script><expr> <C-o> copilot#Accept("\<CR>")
-let g:copilot_no_tab_map = v:true
 
 " copy relative path of current file to clipboard
 nmap <leader>cp :let @*=expand('%')<CR>

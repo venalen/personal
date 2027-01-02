@@ -55,9 +55,7 @@
 | `<Space>D` | Delete to end without yanking | custom |
 | `<Space>j` | Join lines (splitjoin) | custom |
 | `<Space>s` | Split line (splitjoin) | custom |
-| `Ctrl-m` | Comment line/selection | custom |
-| `Ctrl-n` | Uncomment line/selection | custom |
-| `Ctrl-o` | Accept Copilot suggestion (insert mode) | custom |
+| `Ctrl-m` / `Ctrl-n` | Toggle comment on line/selection | custom (built-in `gcc`/`gc`) |
 | `cs{old}{new}` | Change surrounding (e.g. `cs"'`, `cs'<q>`, `cst"`) | vim-surround |
 | `ds{char}` | Delete surrounding (e.g. `ds"`, `dst` for tags) | vim-surround |
 | `ys{motion}{char}` | Add surrounding (e.g. `ysiw"`, `ysiw)`, `yss"` for line) | vim-surround |
@@ -83,7 +81,7 @@
 |-----|--------|
 | `<Space>a` | Go to assignments |
 | `<Space>]` | Go to definitions |
-| `Ctrl-N` | Jedi completions |
+| `Ctrl-n` | Jedi completions (insert mode) |
 
 ## Linting & Formatting
 
