@@ -478,7 +478,7 @@ function Menu({ game, theme, themeId, setThemeId, showTime, setShowTime, restart
   showTime: boolean; setShowTime: (on: boolean) => void; restart: () => void; goHome: () => void; act: (a: Action) => void; onOpen: (p: Panel) => void; onClose: () => void
 }) {
   return (
-    <Sheet title={NAME} onClose={onClose}>
+    <Sheet title={NAME} tall onClose={onClose}>
       {game.mode !== 'daily' && <NewGame game={game} restart={restart} main />}
       <div className="pair three">
         <button id="home" className="plain" onClick={goHome}>Home</button>
@@ -555,11 +555,12 @@ function History({ games: every, start, backup, onBackup, onDelete, onClose }: {
     setEditing(false)
   }
   return (
-    <Sheet title="Past games" onClose={onClose}
+    <Sheet title="Past games" tall cap="games" onClose={onClose}
       action={games.length > 0 && <button id="edit" className="link" onClick={() => { setEditing(!edit); setPicked([]) }}>{edit ? 'Cancel' : 'Edit'}</button>}
       top={<div className="tabs" role="group" aria-label="Mode">
         {MODES.map(m => <button key={m} id={`past-${m}`} aria-pressed={m === mode} onClick={() => { setMode(m); setEditing(false); setPicked([]) }}>{NAMES[m]}</button>)}
-      </div>}>
+      </div>}
+      foot={edit && <button id="delete" className="main danger" disabled={picked.length === 0} onClick={remove}>{picked.length ? `Delete ${picked.length} game${picked.length > 1 ? 's' : ''}` : 'Delete'}</button>}>
       {best && <p>{mode === 'sprint' ? 'Best sprint' : 'Best without hints'}: <strong>{result(best)}</strong></p>}
       {games.length === 0 ? <p>Each {mode === 'classic' ? 'game' : mode === 'two' ? 'two player game' : mode} you finish will be listed here with its {mode === 'sprint' ? 'matches' : mode === 'two' ? 'scores' : 'time'}.</p> : (
         <ol className="games">
@@ -575,7 +576,6 @@ function History({ games: every, start, backup, onBackup, onDelete, onClose }: {
           })}
         </ol>
       )}
-      {edit && <button id="delete" className="main danger" disabled={picked.length === 0} onClick={remove}>{picked.length ? `Delete ${picked.length} game${picked.length > 1 ? 's' : ''}` : 'Delete'}</button>}
       {!edit && API_URL && <BackupStatus {...{ backup, onBackup }} />}
     </Sheet>
   )
@@ -596,7 +596,7 @@ function Help({ theme, onClose }: { theme: Theme; onClose: () => void }) {
   const id = (...d: number[]) => d.reduce((n, x) => n * 3 + x, 0)
   const row = (cards: number[]) => <div className="row" role="img" aria-label={cards.map(c => describe(c, theme)).join(', ')}>{cards.map(c => <span key={c}><Symbols card={c} /></span>)}</div>
   return (
-    <Sheet title="Rules" beside onClose={onClose}>
+    <Sheet title="Rules" cap="text" onClose={onClose}>
       <p>Pick three cards that match. Check number, shape, colour and fill one at a time: each must be the same on all three cards, or different on all three.</p>
       {row([id(0, 0, 0, 0), id(1, 0, 1, 0), id(2, 0, 2, 0)])}
       <p><strong>A match.</strong> Shape and fill are the same. Number and colour all differ.</p>
