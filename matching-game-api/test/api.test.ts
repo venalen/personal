@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import test, { type TestContext } from 'node:test'
+import { Client } from 'pg'
+import test, { after, type TestContext } from 'node:test'
 import { createApp } from '../src/app.ts'
 import { createAuth } from '../src/auth.ts'
 import { openStore } from '../src/store.ts'
@@ -13,15 +11,36 @@ const SITE = 'https://venalen.github.io'
 const none = { games: [], deleted: [], streak: { count: 0, last: '' } }
 const game = (id: string, extra = {}) => ({ id, at: 1_767_000_000_000, ms: 60_000, hints: 0, mode: 'classic', ...extra })
 
-async function start(t: TestContext, { path = ':memory:', now = Date.now } = {}) {
-  const store = openStore(path)
+const SERVER = process.env.TEST_DATABASE_URL ?? 'postgresql://localhost/postgres'
+
+const databases: string[] = []
+async function run(sql: string) {
+  const db = new Client(SERVER)
+  await db.connect()
+  await db.query(sql)
+  await db.end()
+}
+after(async () => { for (const name of databases) await run(`DROP DATABASE IF EXISTS ${name}`) })
+
+/** A database of its own for each test, so they can't affect each other. */
+async function newDatabase() {
+  const name = `scores_test_${process.pid}_${databases.length}`
+  databases.push(name)
+  await run(`CREATE DATABASE ${name}`)
+  const url = new URL(SERVER)
+  url.pathname = name
+  return url.href
+}
+
+async function start(t: TestContext, { database = '', now = Date.now } = {}) {
+  const store = await openStore(database || await newDatabase())
   const server = createApp({ auth: createAuth(PASSPHRASE, now), store, allowedOrigin: SITE })
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
   const stop = async () => {
     if (!server.listening) return
     server.closeAllConnections()
     await new Promise(done => server.close(done))
-    store.close()
+    await store.close()
   }
   t.after(stop)
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -62,14 +81,20 @@ test('the streak joins the saved one', async t => {
 })
 
 test('scores survive a restart', async t => {
-  const folder = mkdtempSync(join(tmpdir(), 'scores-'))
-  t.after(() => rmSync(folder, { recursive: true }))
-  const path = join(folder, 'scores.db')
-  const first = await start(t, { path })
+  const database = await newDatabase()
+  const first = await start(t, { database })
   const saved = (await first.sync({ games: [game('a')], deleted: ['b'], streak: { count: 2, last: '2027-01-02' } })).body
   await first.stop()
-  const second = await start(t, { path })
+  const second = await start(t, { database })
   assert.deepEqual((await second.sync(none)).body, saved)
+})
+
+test('two devices syncing at once both get saved', async t => {
+  const { sync } = await start(t)
+  const ids = Array.from({ length: 10 }, (_, i) => `g${i}`)
+  const answers = await Promise.all(ids.map(id => sync({ ...none, games: [game(id)] })))
+  assert.ok(answers.every(a => a.status === 200))
+  assert.deepEqual((await sync(none)).body.games.map((g: { id: string }) => g.id), ids)
 })
 
 test('a bad backup changes nothing', async t => {

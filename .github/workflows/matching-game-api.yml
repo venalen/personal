@@ -14,6 +14,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
     defaults:
       run:
         working-directory: matching-game-api
@@ -28,7 +37,7 @@ jobs:
       - name: Start the Docker image and sync once
         run: |
           docker build -t api .
-          docker run -d --name api -p 3000:3000 -e DATA_DIR=/tmp -e APP_PASSPHRASE=only-for-this-check-run api
+          docker run -d --name api --network host -e DATABASE_URL=$TEST_DATABASE_URL -e APP_PASSPHRASE=only-for-this-check-run api
           curl -sSf --retry 10 --retry-delay 1 --retry-all-errors localhost:3000/health || { docker logs api; exit 1; }
           token=$(curl -sSf localhost:3000/session -d '{"passphrase":"only-for-this-check-run"}' | jq -r .token)
           curl -sSf localhost:3000/sync -H "Authorization: Bearer $token" -d '{"games":[{"id":"a","at":1}],"deleted":[],"streak":{"count":0,"last":""}}' | jq -e '.games[0].id == "a"'

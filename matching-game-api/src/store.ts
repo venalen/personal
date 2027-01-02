@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { Pool, type PoolClient } from 'pg'
 import { isStreak, joinStreaks, type Streak } from './streak.ts'
 
 /** A finished game. Only the ID and date are checked, so a new mode needs no change here. */
@@ -20,58 +20,64 @@ export function isSync(x: unknown): x is Sync {
     && Array.isArray(s.deleted) && s.deleted.every(isId) && isStreak(s.streak)
 }
 
-export function openStore(path: string) {
-  const db = new DatabaseSync(path)
+/** Connects, and applies each numbered file in migrations/ once. */
+export async function openStore(url: string) {
+  // Idle connections close after 10 seconds, so the service can sleep.
+  const pool = new Pool({ connectionString: url, max: 2, connectionTimeoutMillis: 10_000 })
+  // Without a listener, a dropped idle connection would stop the server. The pool replaces it.
+  pool.on('error', err => console.error('Idle database connection failed:', err))
 
-  function transaction<T>(work: () => T): T {
-    db.exec('BEGIN IMMEDIATE')
+  async function transaction<T>(work: (db: PoolClient) => Promise<T>): Promise<T> {
+    const db = await pool.connect()
     try {
-      const result = work()
-      db.exec('COMMIT')
+      await db.query('BEGIN')
+      const result = await work(db)
+      await db.query('COMMIT')
+      db.release()
       return result
     } catch (err) {
-      db.exec('ROLLBACK')
+      db.release(true) // closing the connection rolls back
       throw err
     }
   }
 
-  // Applies each numbered file in migrations/ once. user_version is the last one applied.
   const folder = new URL('../migrations/', import.meta.url)
-  for (const file of readdirSync(folder).filter(f => f.endsWith('.sql')).sort()) {
-    const version = parseInt(file, 10)
-    const { user_version: applied } = db.prepare('PRAGMA user_version').get() as { user_version: number }
-    if (version <= applied) continue
-    transaction(() => {
-      db.exec(readFileSync(new URL(file, folder), 'utf8'))
-      db.exec(`PRAGMA user_version = ${version}`)
-    })
+  const migrate = () => transaction(async db => {
+    await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)')
+    const { rows } = await db.query<{ version: number }>('SELECT version FROM schema_migrations')
+    for (const file of readdirSync(folder).filter(f => f.endsWith('.sql')).sort()) {
+      const version = parseInt(file, 10)
+      if (rows.some(r => r.version === version)) continue
+      await db.query(readFileSync(new URL(file, folder), 'utf8'))
+      await db.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version])
+    }
+  })
+  try {
+    await migrate()
+  } catch (err) {
+    await pool.end()
+    throw err
   }
-
-  const addGame = db.prepare('INSERT INTO games (id, data) VALUES (?, ?) ON CONFLICT DO NOTHING')
-  const deleteGame = db.prepare('INSERT INTO games (id, data) VALUES (?, NULL) ON CONFLICT DO UPDATE SET data = NULL')
-  const allGames = db.prepare('SELECT id, data FROM games')
-  const getStreak = db.prepare('SELECT count, last FROM streak')
-  const setStreak = db.prepare('UPDATE streak SET count = ?, last = ?')
 
   return {
     /** Adds what the phone has to what is stored, and returns everything. Safe to repeat. */
-    sync(sent: Sync): Sync {
-      return transaction(() => {
-        for (const game of sent.games) addGame.run(game.id, JSON.stringify(game))
-        for (const id of sent.deleted) deleteGame.run(id)
-        const { count, last } = getStreak.get() as Streak
-        const streak = joinStreaks({ count, last }, sent.streak)
-        setStreak.run(streak.count, streak.last)
-
-        const games: Game[] = [], deleted: string[] = []
-        for (const row of allGames.all() as { id: string; data: string | null }[]) {
-          if (row.data === null) deleted.push(row.id)
-          else games.push(JSON.parse(row.data))
-        }
-        return { games, deleted, streak }
-      })
-    },
-    close: () => db.close(),
+    sync: (sent: Sync): Promise<Sync> => transaction(async db => {
+      // Locks the row first, so two devices syncing at once take turns.
+      const saved = await db.query<Streak>('SELECT count, last FROM streak FOR UPDATE')
+      const streak = joinStreaks(saved.rows[0]!, sent.streak)
+      await db.query('UPDATE streak SET count = $1, last = $2', [streak.count, streak.last])
+      await db.query(`INSERT INTO games (id, data) SELECT game->>'id', game FROM jsonb_array_elements($1::jsonb) AS game
+        ON CONFLICT DO NOTHING`, [JSON.stringify(sent.games)])
+      await db.query(`INSERT INTO games (id, data) SELECT DISTINCT unnest($1::text[]), NULL::jsonb
+        ON CONFLICT (id) DO UPDATE SET data = NULL`, [sent.deleted])
+      const { rows } = await db.query<{ id: string; data: Game | null }>('SELECT id, data FROM games ORDER BY id')
+      return {
+        games: rows.flatMap(r => r.data ?? []),
+        deleted: rows.filter(r => r.data === null).map(r => r.id),
+        streak,
+      }
+    }),
+    close: () => pool.end(),
   }
 }
-export type Store = ReturnType<typeof openStore>
+export type Store = Awaited<ReturnType<typeof openStore>>

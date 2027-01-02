@@ -2,12 +2,12 @@
 -- The ID stays, so an old copy on another device can't bring the game back.
 CREATE TABLE games (
   id TEXT PRIMARY KEY,
-  data TEXT
-) STRICT;
+  data JSONB
+);
 
 CREATE TABLE streak (
-  only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+  only_row BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (only_row),
   count INTEGER NOT NULL,
   last TEXT NOT NULL
-) STRICT;
-INSERT INTO streak VALUES (1, 0, '');
+);
+INSERT INTO streak (count, last) VALUES (0, '');
