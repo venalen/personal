@@ -21,7 +21,7 @@ await cp('icons', 'dist/icons', { recursive: true, filter: f => !f.endsWith('.sv
 await writeFile('dist/index.html', fill(html, { NAME, DESCRIPTION, CSS: css, JS: app.replaceAll('</script', '<\\/script') }))
 await writeFile('dist/manifest.webmanifest', JSON.stringify({
   name: NAME, short_name: NAME, description: DESCRIPTION,
-  id: './', start_url: './', scope: './', display: 'standalone',
+  start_url: './', scope: './', display: 'standalone',
   background_color: '#ffc93c', theme_color: '#ffc93c',
   icons: [192, 512].map(n => ({ src: `icons/${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })),
 }, null, 2))
